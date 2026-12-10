@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { computeAggregateAnalysis, computeIndividualAnalysis } from '../lib/analytics';
 import { buildDeckSlides, EXERCISES, getExerciseById, MATERIALS, SESSIONS } from '../lib/curriculum';
+import { buildStructuredParticipantReport, buildStructuredResponsesCsv } from '../lib/report-formatter';
 import { sanitizeForCsv, sanitizeText, signSessionToken, verifySessionToken } from '../lib/security';
 import { validateExerciseResponse } from '../lib/validation';
 
@@ -319,6 +320,39 @@ test('Sanitasi CSV mencegah formula injection (=, +, -, @)', () => {
   assert.equal(sanitizeForCsv('-2+3'), `"'-2+3"`);
   assert.equal(sanitizeForCsv('@mention'), `"'@mention"`);
   assert.equal(sanitizeForCsv('Aman'), '"Aman"');
+});
+
+test('Rekap terstruktur seluruh isian peserta menghasilkan tabel & CSV aman tanpa formula injection', () => {
+  const { flatRows, sections } = buildStructuredParticipantReport({
+    participants: [{ participant_id: 'p1', participant_code: 'PM-A1B2', display_name_optional: 'Budi', joined_at: '2026-12-10T01:00:00Z' }],
+    responses: [
+      {
+        exercise_id: 'TIME_ALLOCATION',
+        participant_id: 'p1',
+        response_status: 'submitted',
+        submitted_at: '2026-12-10T01:30:00Z',
+        response_json: { values: [20, 10, 10, 10, 5, 0, 45] },
+        computed_result_json: {},
+      },
+      {
+        exercise_id: 'LEARNING_EXPECTATIONS',
+        participant_id: 'p1',
+        response_status: 'submitted',
+        submitted_at: '2026-12-10T01:35:00Z',
+        response_json: { category: 'Keuangan', answers: { biggest_challenge: '=SUM(A1)', skill_to_strengthen: 'Analisis BVA' } },
+        computed_result_json: {},
+      },
+    ],
+    ideas: [{ idea_id: 'i1', category: 'Sistem informasi', idea_text: 'Integrasi QUILL & TILIK', moderation_status: 'approved', created_at: '2026-12-10T05:00:00Z' }],
+    votes: [{ idea_id: 'i1', vote_status: 'active' }],
+    commitments: [],
+  });
+
+  assert.equal(sections.length, 16);
+  assert.ok(flatRows.length >= 10);
+  const csv = buildStructuredResponsesCsv(flatRows);
+  assert.ok(csv.includes('PM-A1B2'));
+  assert.ok(csv.includes("'=SUM(A1)"));
 });
 
 console.log(`\nHasil: ${passed} lulus, ${failed} gagal.\n`);

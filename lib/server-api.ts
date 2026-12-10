@@ -13,6 +13,11 @@ import {
   verifySessionToken,
 } from './security';
 import { bumpBatchLiveRev, getSupabaseAdmin } from './supabase';
+import {
+  buildStructuredParticipantReport,
+  buildStructuredResponsesCsv,
+  formatParticipantRoster,
+} from './report-formatter';
 import type { ExerciseControlState, RiskThresholds, SessionTokenPayload, UserRole } from './types';
 
 export function okResponse<T>(data: T, message = '', status = 200) {
@@ -456,11 +461,31 @@ export async function buildParticipantReport(batchId: string, participantId: str
 
 export async function buildOrganizationalReport(batchId: string) {
   const sb = getSupabaseAdmin();
-  const [{ data: batch }, { data: participants }, { data: groups }, { data: responses }, settings] = await Promise.all([
+  const [
+    { data: batch },
+    { data: participants },
+    { data: groups },
+    { data: responses },
+    { data: ideas },
+    { data: votes },
+    { data: commitments },
+    settings,
+  ] = await Promise.all([
     sb.from('training_batches').select('*').eq('batch_id', batchId).single(),
-    sb.from('participants').select('participant_id, participant_status, group_id').eq('batch_id', batchId),
+    sb
+      .from('participants')
+      .select('participant_id, participant_code, display_name_optional, participant_status, group_id, joined_at')
+      .eq('batch_id', batchId)
+      .order('joined_at', { ascending: true }),
     sb.from('groups').select('group_id, group_name').eq('batch_id', batchId),
-    sb.from('responses').select('exercise_id, response_scope, response_status').eq('batch_id', batchId).eq('response_status', 'submitted'),
+    sb
+      .from('responses')
+      .select('exercise_id, participant_id, response_scope, response_status, response_json, computed_result_json, submitted_at')
+      .eq('batch_id', batchId)
+      .eq('response_status', 'submitted'),
+    sb.from('ideas').select('*').eq('batch_id', batchId).order('created_at', { ascending: true }),
+    sb.from('votes').select('*').eq('batch_id', batchId).eq('vote_status', 'active'),
+    sb.from('commitments').select('*').eq('batch_id', batchId).order('updated_at', { ascending: true }),
     getDynamicSettings(),
   ]);
 
@@ -473,6 +498,13 @@ export async function buildOrganizationalReport(batchId: string) {
   }
 
   const ideaWall = await getIdeaResultsForBatch(batchId, null, false);
+  const { sections: structuredSections } = buildStructuredParticipantReport({
+    participants: activeParticipants,
+    responses: responses || [],
+    ideas: ideas || [],
+    votes: votes || [],
+    commitments: commitments || [],
+  });
 
   return {
     generatedAt: formatDateId(new Date()),
@@ -490,17 +522,51 @@ export async function buildOrganizationalReport(batchId: string) {
       totalSubmittedResponses: (responses || []).length,
       approvedIdeasCount: ideaWall.totalApproved,
     },
+    participants: formatParticipantRoster(activeParticipants),
     aggregates,
+    structuredSections,
     ideaWall,
     disclaimer:
-      'Laporan organisasi ini disusun secara deterministik dari hasil agregat kelas. Temuan tidak dimaksudkan sebagai evaluasi kinerja individu ataupun penetapan kebijakan resmi organisasi tanpa validasi manajemen Yayasan Penabulu.',
+      'Laporan lengkap angkatan ini disusun secara deterministik dari hasil agregat dan isian peserta (khusus dokumentasi internal fasilitator & pembelajaran organisasi). Temuan tidak dimaksudkan sebagai evaluasi kinerja individu ataupun penetapan kebijakan resmi organisasi tanpa validasi manajemen Yayasan Penabulu.',
   };
 }
 
-export async function exportBatchCsv(batchId: string, exportType: 'summary' | 'groups' | 'ideas') {
+export async function exportBatchCsv(batchId: string, exportType: 'summary' | 'responses' | 'groups' | 'ideas') {
   const sb = getSupabaseAdmin();
   const { data: batch } = await sb.from('training_batches').select('batch_code').eq('batch_id', batchId).single();
   const safeCode = sanitizeText(batch?.batch_code || 'batch', 40).replace(/[^a-zA-Z0-9_-]/g, '_');
+
+  if (exportType === 'responses') {
+    const [{ data: participants }, { data: responses }, { data: ideas }, { data: votes }, { data: commitments }] =
+      await Promise.all([
+        sb
+          .from('participants')
+          .select('participant_id, participant_code, display_name_optional, participant_status, joined_at')
+          .eq('batch_id', batchId)
+          .order('joined_at', { ascending: true }),
+        sb
+          .from('responses')
+          .select('exercise_id, participant_id, response_scope, response_status, response_json, computed_result_json, submitted_at')
+          .eq('batch_id', batchId)
+          .eq('response_status', 'submitted'),
+        sb.from('ideas').select('*').eq('batch_id', batchId).order('created_at', { ascending: true }),
+        sb.from('votes').select('*').eq('batch_id', batchId).eq('vote_status', 'active'),
+        sb.from('commitments').select('*').eq('batch_id', batchId).order('updated_at', { ascending: true }),
+      ]);
+
+    const { flatRows } = buildStructuredParticipantReport({
+      participants: participants || [],
+      responses: responses || [],
+      ideas: ideas || [],
+      votes: votes || [],
+      commitments: commitments || [],
+    });
+
+    return {
+      filename: `ruang-pm_${safeCode}_rekap_lengkap_isian_peserta.csv`,
+      csv: buildStructuredResponsesCsv(flatRows),
+    };
+  }
 
   if (exportType === 'ideas') {
     const ideaWall = await getIdeaResultsForBatch(batchId, null, false);

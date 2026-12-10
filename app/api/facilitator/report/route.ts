@@ -8,12 +8,14 @@ export async function GET(req: Request) {
     const url = new URL(req.url);
     const batchId = sanitizeText(url.searchParams.get('batchId') || '', 80);
     const format = sanitizeText(url.searchParams.get('format') || 'json', 20);
-    const type = sanitizeText(url.searchParams.get('type') || 'summary', 20) as 'summary' | 'groups' | 'ideas';
+    const type = sanitizeText(url.searchParams.get('type') || 'summary', 20) as 'summary' | 'responses' | 'groups' | 'ideas';
 
     if (!batchId) throw new AppError('INVALID_INPUT', 'batchId diperlukan.', 400);
 
     if (format === 'csv') {
-      const safeType: 'summary' | 'groups' | 'ideas' = ['summary', 'groups', 'ideas'].includes(type) ? type : 'summary';
+      const safeType: 'summary' | 'responses' | 'groups' | 'ideas' = ['summary', 'responses', 'groups', 'ideas'].includes(type)
+        ? type
+        : 'summary';
       const { filename, csv } = await exportBatchCsv(batchId, safeType);
       return new NextResponse('\uFEFF' + csv, {
         status: 200,

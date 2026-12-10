@@ -1,5 +1,10 @@
 # CHANGELOG.md — Riwayat Perubahan RUANG PM
 
+## v3.3.0 — Ekspor Laporan Lengkap & Rekap Terstruktur Seluruh Isian Peserta (PDF + CSV)
+- **Formatter Rekap Terstruktur (`lib/report-formatter.ts`)**: Mengurai seluruh jawaban peserta dari ke-16 latihan (Alokasi Waktu, Peta Kapasitas, Tantangan, MECE, Refleksi 2 Minggu, Rantai Perubahan 2 Kasus, 24 Instrumen, Standar Minimum, WE for JET, Tindakan Korektif, 6 Skenario Keputusan, Matriks Risiko 5×5, RACI, Dinding Gagasan, Komitmen 30 Hari, dan Evaluasi) menjadi tabel berbahasa Indonesia yang bersih & rapi tanpa raw JSON.
+- **Simpan PDF Laporan Lengkap Anti-Terpotong (`lib/pdf-report.ts`)**: Menggunakan *hidden iframe* A4 Landscape sehingga seluruh halaman (Sampul + KPI + Ringkasan Agregat + Daftar Peserta + Tabel Rincian Seluruh Isian Peserta Sesi 0–6) tersimpan utuh ke PDF tanpa terpotong scroll modal.
+- **Ekspor CSV Lengkap Seluruh Isian Peserta (`format=csv&type=responses`)**: Satu file CSV UTF-8 BOM terstruktur siap buka di Microsoft Excel / Google Sheets, terlindungi dari *CSV formula injection*, serta pratinjau tabel rincian yang dapat dibuka langsung di **Panel Internal & Rekap Fasilitator**.
+
 ## v3.2.1 — Latihan Tebak Rantai Perubahan (2 Kasus) & Pilihan Tertutup + Lainnya pada Standar Minimum Proyek
 - **Latihan Baru Sesi 2 (`RESULTS_CHAIN_CLASSIFICATION`)**: Ditempatkan tepat sebelum `Pemeriksaan Instrumen Proyek`. Berisi **2 kasus proyek nonprofit** (5 pernyataan acak per kasus = 10 pernyataan) untuk menebak tahapan `Kegiatan (Activity)`, `Keluaran (Output)`, `Pemanfaatan Keluaran (Use of Output)`, `Hasil (Outcome)`, dan `Dampak (Impact)`.
 - **Umpan Balik Benar/Salah Langsung & Rekap Proyektor**: Setelah mengirim jawaban, peserta langsung melihat skor ketepatan pribadi, tanda `✓ Tepat` / `✗ Perlu Ditinjau`, jawaban tepat, dan penjelasannya; di layar proyektor tampil rata-rata ketepatan kelas dan tabel perbandingan per kasus.

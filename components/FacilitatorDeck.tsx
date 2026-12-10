@@ -8,6 +8,7 @@ import { getSupabaseBrowser } from '@/lib/supabase';
 import type { DeckSlide } from '@/lib/types';
 import { AggregateAnalysisView } from './AnalysisView';
 import { MaterialContentView } from './MaterialContentView';
+import { saveFullReportAsPdf } from '@/lib/pdf-report';
 
 const FAC_STORAGE_KEY = 'ruangpm_facilitator_session_v3';
 
@@ -333,7 +334,7 @@ export function FacilitatorDeck() {
     if (tab === 'ideas') loadIdeas();
   };
 
-  const downloadCsv = async (type: 'summary' | 'groups' | 'ideas') => {
+  const downloadCsv = async (type: 'summary' | 'responses' | 'groups' | 'ideas') => {
     if (!session?.token || !activeBatch?.batchId) return;
     try {
       const res = await fetch(
@@ -348,9 +349,13 @@ export function FacilitatorDeck() {
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `ruang-pm_${activeBatch.batchCode}_${type}.csv`;
+      a.download =
+        type === 'responses'
+          ? `ruang-pm_${activeBatch.batchCode}_rekap_lengkap_isian_peserta.csv`
+          : `ruang-pm_${activeBatch.batchCode}_${type}.csv`;
       a.click();
       URL.revokeObjectURL(url);
+      showToast('File CSV berhasil diunduh (siap dibuka di Microsoft Excel / Google Sheets).');
     } catch {
       showToast('Gagal mengunduh CSV.', true);
     }
@@ -1078,51 +1083,102 @@ export function FacilitatorDeck() {
               {/* TAB REKAP & LAPORAN ORGANISASI */}
               {internalTab === 'rekap' && (
                 <div className="stack-md">
-                  <div className="row-between no-print">
-                    <div className="row">
-                      <button type="button" className="btn btn-primary btn-sm" onClick={() => window.print()}>
-                        ⬇ Simpan PDF Laporan Organisasi
+                  <div className="card stack-sm no-print" style={{ background: '#f2f7f4', borderColor: 'var(--green-primary)' }}>
+                    <strong>Unduh Laporan Lengkap &amp; Rekap Isian Peserta ({activeBatch?.batchCode})</strong>
+                    <p className="muted text-sm" style={{ margin: 0 }}>
+                      Pilih <strong>Simpan PDF Laporan Lengkap</strong> untuk dokumen A4 rapi (ringkasan agregat + seluruh tabel isian peserta Sesi 0–6), atau <strong>Unduh CSV Lengkap</strong> untuk diolah di Excel / Google Sheets.
+                    </p>
+                    <div className="row" style={{ gap: '0.5rem', marginTop: '0.25rem' }}>
+                      <button
+                        type="button"
+                        className="btn btn-primary btn-sm"
+                        disabled={!orgReport}
+                        onClick={() => {
+                          saveFullReportAsPdf(orgReport);
+                          showToast('Pilih "Simpan sebagai PDF / Save as PDF" pada jendela dialog untuk menyimpan laporan lengkap.');
+                        }}
+                      >
+                        ⬇ Simpan PDF Laporan Lengkap (Agregat + Isian Peserta)
+                      </button>
+                      <button type="button" className="btn btn-dark btn-sm" onClick={() => downloadCsv('responses')}>
+                        ⬇ Unduh CSV Lengkap (Seluruh Isian Peserta)
                       </button>
                       <button type="button" className="btn btn-secondary btn-sm" onClick={() => downloadCsv('summary')}>
-                        Ekspor CSV Ringkasan
+                        Unduh CSV Ringkasan
                       </button>
                       <button type="button" className="btn btn-secondary btn-sm" onClick={() => downloadCsv('ideas')}>
-                        Ekspor CSV Gagasan
+                        Unduh CSV Gagasan
                       </button>
                     </div>
                   </div>
 
                   {!orgReport ? (
-                    <p className="muted">Memuat laporan agregat organisasi...</p>
+                    <p className="muted">Memuat laporan lengkap angkatan &amp; rekap isian peserta...</p>
                   ) : (
                     <div className="stack-md">
-                      <div className="grid-4">
+                      <div className="grid-3">
                         <div className="card" style={{ padding: '0.8rem' }}>
                           <div className="muted text-sm">Peserta Aktif</div>
                           <strong style={{ fontSize: '1.6rem' }}>{orgReport.overview.participantCount}</strong>
                         </div>
                         <div className="card" style={{ padding: '0.8rem' }}>
-                          <div className="muted text-sm">Kelompok</div>
-                          <strong style={{ fontSize: '1.6rem' }}>{orgReport.overview.groupCount}</strong>
-                        </div>
-                        <div className="card" style={{ padding: '0.8rem' }}>
-                          <div className="muted text-sm">Jawaban Terkirim</div>
+                          <div className="muted text-sm">Total Isian Terkirim</div>
                           <strong style={{ fontSize: '1.6rem' }}>{orgReport.overview.totalSubmittedResponses}</strong>
                         </div>
                         <div className="card" style={{ padding: '0.8rem' }}>
-                          <div className="muted text-sm">Gagasan Disetujui</div>
+                          <div className="muted text-sm">Gagasan Perbaikan Masuk</div>
                           <strong style={{ fontSize: '1.6rem' }}>{orgReport.overview.approvedIdeasCount}</strong>
                         </div>
                       </div>
 
                       <div className="callout callout-info text-sm">{orgReport.disclaimer}</div>
 
-                      {Object.entries(orgReport.aggregates || {}).map(([exId, agg]: [string, any]) => (
-                        <div key={exId} className="card stack-sm">
-                          <h3 style={{ margin: 0 }}>{agg.exerciseTitle || exId}</h3>
-                          <AggregateAnalysisView exerciseId={exId} aggregate={agg} compact />
-                        </div>
-                      ))}
+                      {(orgReport.structuredSections || []).map((sec: any) => {
+                        const agg = orgReport.aggregates?.[sec.exerciseId];
+                        return (
+                          <div key={sec.exerciseId} className="card stack-sm">
+                            <div className="row-between">
+                              <div>
+                                <span className="badge badge-green">Sesi {sec.sessionOrder}</span>{' '}
+                                <strong style={{ fontSize: '1.08rem', color: 'var(--green-dark)' }}>{sec.exerciseTitle}</strong>
+                              </div>
+                              <span className="badge badge-gray">{sec.submissionCount} isian terkirim</span>
+                            </div>
+
+                            {agg && <AggregateAnalysisView exerciseId={sec.exerciseId} aggregate={agg} compact />}
+
+                            {Array.isArray(sec.rows) && sec.rows.length > 0 && (
+                              <details style={{ marginTop: '0.35rem' }}>
+                                <summary style={{ cursor: 'pointer', fontWeight: 600, color: 'var(--green-primary)' }}>
+                                  Lihat Rincian Isian Peserta ({sec.rows.length} baris terstruktur)
+                                </summary>
+                                <div className="table-wrap" style={{ marginTop: '0.5rem' }}>
+                                  <table className="data-table">
+                                    <thead>
+                                      <tr>
+                                        {sec.columns.map((col: string, ci: number) => (
+                                          <th key={ci}>{col}</th>
+                                        ))}
+                                      </tr>
+                                    </thead>
+                                    <tbody>
+                                      {sec.rows.map((row: string[], ri: number) => (
+                                        <tr key={ri}>
+                                          {row.map((cell: string, ci: number) => (
+                                            <td key={ci} style={ci === 0 ? { fontWeight: 600, whiteSpace: 'nowrap' } : undefined}>
+                                              {cell}
+                                            </td>
+                                          ))}
+                                        </tr>
+                                      ))}
+                                    </tbody>
+                                  </table>
+                                </div>
+                              </details>
+                            )}
+                          </div>
+                        );
+                      })}
                     </div>
                   )}
                 </div>
