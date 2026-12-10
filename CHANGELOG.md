@@ -10,7 +10,7 @@
 - **Dinding Gagasan Ruang Aman Anonim Langsung Tampil**: Menghilangkan keharusan persetujuan moderasi pada `POST /api/participant/ideas` sehingga gagasan langsung tampil apa adanya secara anonim.
 - **Pintasan Form Sesi 6**: Menambahkan tombol pintas langsung pada slide pembuka `intro_SES_06` menuju slide formulir `Evaluasi Pembelajaran` & `Komitmen Perbaikan 30 Hari`.
 - **Slide Penjelasan Matriks Risiko 5×5 (`MAT_S4_03`)**: Menambahkan slide penjelasan khusus sumbu vertikal `K1–K5` (Kemungkinan), sumbu horizontal `D1–D5` (Dampak), rumus `K × D`, zona warna, dan cara membaca pergeseran titik `● Awal → ★ Setelah Mitigasi` sebelum latihan Peta Risiko.
-- **Tab `Unduh Materi` di Halaman Peserta**: Menambahkan tab khusus berisi seluruh penjelasan materi non-latihan dari layar proyektor dengan tombol 1-klik unduh file materi offline (`.html`) & cetak/simpan PDF.
+- **Tab `Unduh Materi` di Halaman Peserta (Terbuka Setelah Selesai 100%)**: Menambahkan tab khusus berisi seluruh penjelasan materi non-latihan dari layar proyektor dengan tombol 1-klik unduh file materi offline (`.html`) & cetak/simpan PDF yang hanya muncul & dikirim oleh server setelah peserta menyelesaikan seluruh sesi (progres 100%).
 - **Ringkasan Pribadi Fokus Grafik + Rencana Perubahan**: Menyaring halaman `Komitmen & Ringkasan` peserta agar hanya menampilkan analisis pribadi bergrafik (`Alokasi Waktu`, `Peta Kapasitas`, `Kelengkapan Instrumen`, `Peta Risiko 5×5`) ditambah tabel **Rencana Apa yang Akan Saya Ubah (Komitmen 30 Hari)**.
 
 ## v3.1.0 — Redesign Fokus Kerja Individu, Materi & Latihan RACI, QUILL & TILIK, serta Coffee Break 10 Menit tiap 2 Jam

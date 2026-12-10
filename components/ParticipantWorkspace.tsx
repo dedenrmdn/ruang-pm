@@ -522,13 +522,15 @@ ${bodyHtml}
           >
             Semua Latihan
           </button>
-          <button
-            type="button"
-            className={`tab-btn ${activeTab === 'materials' ? 'active' : ''}`}
-            onClick={() => setActiveTab('materials')}
-          >
-            Unduh Materi
-          </button>
+          {liveData?.canDownloadMaterials && (
+            <button
+              type="button"
+              className={`tab-btn ${activeTab === 'materials' ? 'active' : ''}`}
+              onClick={() => setActiveTab('materials')}
+            >
+              ⬇ Unduh Materi
+            </button>
+          )}
           <button
             type="button"
             className={`tab-btn ${activeTab === 'report' ? 'active' : ''}`}
@@ -585,9 +587,11 @@ ${bodyHtml}
                       Formulir latihan individu akan muncul otomatis di halaman ini seketika saat fasilitator membuka pengisian latihan. Anda tidak perlu me-refresh halaman.
                     </p>
                     <div className="row" style={{ justifyContent: 'center', marginTop: '0.5rem' }}>
-                      <button type="button" className="btn btn-secondary btn-sm" onClick={() => setActiveTab('materials')}>
-                        Baca & Unduh Materi
-                      </button>
+                      {liveData?.canDownloadMaterials && (
+                        <button type="button" className="btn btn-primary btn-sm" onClick={() => setActiveTab('materials')}>
+                          ⬇ Unduh Modul Materi
+                        </button>
+                      )}
                       <button type="button" className="btn btn-secondary btn-sm" onClick={() => setActiveTab('catalog')}>
                         Lihat Daftar Latihan
                       </button>
@@ -675,57 +679,66 @@ ${bodyHtml}
           </div>
         )}
 
-        {/* TAB 3: UNDUH MATERI (PENJELASAN NON-EXERCISE DARI PROYEKTOR) */}
+        {/* TAB 3: UNDUH MATERI (HANYA MUNCUL SETELAH SEMUA SESI SELESAI 100%) */}
         {activeTab === 'materials' && (
-          <div className="stack-lg">
-            <div className="card row-between no-print" style={{ background: '#f2f7f4', borderColor: 'var(--green-primary)' }}>
-              <div>
-                <h2 style={{ margin: 0 }}>Modul Materi Pelatihan RUANG PM</h2>
-                <p className="muted text-sm" style={{ margin: '0.2rem 0 0' }}>
-                  Kumpulan lengkap seluruh penjelasan materi dari layar proyektor (non-latihan), termasuk QUILL, TILIK, Matriks Risiko 5×5, dan RACI.
-                </p>
-              </div>
-              <div className="row" style={{ gap: '0.5rem' }}>
-                <button type="button" className="btn btn-primary btn-sm" onClick={downloadMaterialsHtml}>
-                  ⬇ Unduh File Materi
-                </button>
-                <button type="button" className="btn btn-secondary btn-sm" onClick={() => window.print()}>
-                  🖨 Cetak / Simpan PDF
-                </button>
-              </div>
+          !liveData?.canDownloadMaterials ? (
+            <div className="card stack-sm" style={{ textAlign: 'center', padding: '2.5rem 1.5rem' }}>
+              <h2 style={{ margin: 0 }}>Fitur Unduh Materi Belum Terbuka</h2>
+              <p className="muted" style={{ maxWidth: 520, margin: '0 auto' }}>
+                Seluruh modul materi lengkap akan otomatis tersedia untuk diunduh setelah Anda menyelesaikan seluruh sesi pelatihan (progres saat ini: <strong>{liveData?.progress?.overallPercentage ?? 0}%</strong>).
+              </p>
             </div>
-
-            {(liveData?.sessions || []).map((s: any) => (
-              <div key={s.sessionId} className="card stack-md">
-                <div className="row-between">
-                  <div>
-                    <span className="badge badge-green">Sesi {s.sessionOrder}</span>{' '}
-                    <strong style={{ fontSize: '1.12rem', color: 'var(--green-dark)' }}>{s.sessionTitle}</strong>
-                  </div>
-                  <span className="muted text-sm">{s.totalDuration} menit</span>
+          ) : (
+            <div className="stack-lg">
+              <div className="card row-between no-print" style={{ background: '#f2f7f4', borderColor: 'var(--green-primary)' }}>
+                <div>
+                  <h2 style={{ margin: 0 }}>Modul Materi Pelatihan RUANG PM</h2>
+                  <p className="muted text-sm" style={{ margin: '0.2rem 0 0' }}>
+                    Selamat! Anda telah menyelesaikan seluruh sesi. Unduh kumpulan lengkap penjelasan materi dari layar proyektor (non-latihan), termasuk QUILL, TILIK, Matriks Risiko 5×5, dan RACI.
+                  </p>
                 </div>
-                <p className="muted text-sm" style={{ margin: 0 }}>{s.description}</p>
-
-                {(s.materials || []).map((m: any) => (
-                  <div key={m.materialId} className="card" style={{ background: '#fbfdfb' }}>
-                    <h3 style={{ marginBottom: '0.55rem' }}>{m.title}</h3>
-                    <MaterialContentView content={m.content} />
-                  </div>
-                ))}
-
-                {Array.isArray(s.keyTakeaways) && s.keyTakeaways.length > 0 && (
-                  <div className="callout text-sm">
-                    <strong>Poin Kunci Sesi {s.sessionOrder}:</strong>
-                    <ul style={{ margin: '0.35rem 0 0', paddingLeft: '1.2rem' }}>
-                      {s.keyTakeaways.map((k: string, idx: number) => (
-                        <li key={idx}>{k}</li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
+                <div className="row" style={{ gap: '0.5rem' }}>
+                  <button type="button" className="btn btn-primary btn-sm" onClick={downloadMaterialsHtml}>
+                    ⬇ Unduh File Materi
+                  </button>
+                  <button type="button" className="btn btn-secondary btn-sm" onClick={() => window.print()}>
+                    🖨 Cetak / Simpan PDF
+                  </button>
+                </div>
               </div>
-            ))}
-          </div>
+
+              {(liveData?.sessions || []).map((s: any) => (
+                <div key={s.sessionId} className="card stack-md">
+                  <div className="row-between">
+                    <div>
+                      <span className="badge badge-green">Sesi {s.sessionOrder}</span>{' '}
+                      <strong style={{ fontSize: '1.12rem', color: 'var(--green-dark)' }}>{s.sessionTitle}</strong>
+                    </div>
+                    <span className="muted text-sm">{s.totalDuration} menit</span>
+                  </div>
+                  <p className="muted text-sm" style={{ margin: 0 }}>{s.description}</p>
+
+                  {(s.materials || []).map((m: any) => (
+                    <div key={m.materialId} className="card" style={{ background: '#fbfdfb' }}>
+                      <h3 style={{ marginBottom: '0.55rem' }}>{m.title}</h3>
+                      <MaterialContentView content={m.content} />
+                    </div>
+                  ))}
+
+                  {Array.isArray(s.keyTakeaways) && s.keyTakeaways.length > 0 && (
+                    <div className="callout text-sm">
+                      <strong>Poin Kunci Sesi {s.sessionOrder}:</strong>
+                      <ul style={{ margin: '0.35rem 0 0', paddingLeft: '1.2rem' }}>
+                        {s.keyTakeaways.map((k: string, idx: number) => (
+                          <li key={idx}>{k}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          )
         )}
 
         {/* TAB 4: KOMITMEN 30 HARI & RINGKASAN PEMBELAJARAN PRIBADI */}

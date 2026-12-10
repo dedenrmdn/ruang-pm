@@ -109,6 +109,9 @@ export async function GET(req: Request) {
       }
     }
 
+    const allSessionsCompleted =
+      progress.totalRequired > 0 && progress.completedCount >= progress.totalRequired;
+
     // Tentukan sesi yang sudah terbuka (minimal 1 latihan di sesi itu open/closed, atau sesi <= activeSessionOrder)
     const activeSessionObj = SESSIONS.find((s) => s.sessionId === liveState.active_session_id) || SESSIONS[0];
     const sessionsList = SESSIONS.map((s) => {
@@ -140,7 +143,7 @@ export async function GET(req: Request) {
         keyTakeaways: s.keyTakeaways,
         workplaceApplication: s.workplaceApplication,
         unlocked,
-        materials: sessMats,
+        materials: allSessionsCompleted ? sessMats : [],
         exercises: sessExs,
       };
     });
@@ -148,6 +151,7 @@ export async function GET(req: Request) {
     return okResponse({
       serverTime: new Date().toISOString(),
       rev: liveState.rev,
+      canDownloadMaterials: allSessionsCompleted,
       batch: {
         batchId: batch.batch_id,
         batchCode: batch.batch_code,
