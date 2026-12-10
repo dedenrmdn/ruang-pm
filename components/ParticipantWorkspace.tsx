@@ -8,6 +8,7 @@ import { getSupabaseBrowser } from '@/lib/supabase';
 import { ExerciseForm } from './ExerciseForm';
 import { IndividualAnalysisView } from './AnalysisView';
 import { MaterialContentView } from './MaterialContentView';
+import { saveMaterialsAsPptPdf } from '@/lib/pdf-slides';
 
 const STORAGE_KEY = 'ruangpm_participant_session_v3';
 
@@ -251,79 +252,9 @@ export function ParticipantWorkspace() {
     showToast('Status komitmen 30 hari diperbarui.');
   };
 
-  const downloadMaterialsHtml = () => {
-    const sessions = liveData?.sessions || [];
-    const esc = (s: string) =>
-      String(s || '')
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;');
-    const renderContentHtml = (c: any) => {
-      if (!c) return '';
-      let out = '';
-      if (c.lead) out += `<p style="font-weight:600;color:#244C40;font-size:1.05rem;">${esc(c.lead)}</p>`;
-      if (Array.isArray(c.paragraphs)) out += c.paragraphs.map((p: string) => `<p>${esc(p)}</p>`).join('');
-      if (Array.isArray(c.highlights)) out += `<ul>${c.highlights.map((h: string) => `<li>${esc(h)}</li>`).join('')}</ul>`;
-      if (Array.isArray(c.steps)) {
-        out += `<div class="grid">${c.steps
-          .map((st: any) => `<div class="step"><strong>${esc(st.title)}</strong><div>${esc(st.text)}</div></div>`)
-          .join('')}</div>`;
-      }
-      if (c.table) {
-        out += `<table><thead><tr>${c.table.headers.map((h: string) => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${c.table.rows
-          .map((r: string[]) => `<tr>${r.map((cell: string) => `<td>${esc(cell)}</td>`).join('')}</tr>`)
-          .join('')}</tbody></table>`;
-      }
-      if (c.callout) {
-        out += `<div class="callout"><strong>${esc(c.callout.title || '')}</strong><div>${esc(c.callout.text)}</div></div>`;
-      }
-      return out;
-    };
-
-    const bodyHtml = sessions
-      .map(
-        (s: any) => `
-      <section class="session">
-        <h2>Sesi ${s.sessionOrder} — ${esc(s.sessionTitle)} (${s.totalDuration} menit)</h2>
-        <p class="desc">${esc(s.description)}</p>
-        ${(s.materials || [])
-          .map((m: any) => `<div class="mat"><h3>${esc(m.title)}</h3>${renderContentHtml(m.content)}</div>`)
-          .join('')}
-        ${
-          Array.isArray(s.keyTakeaways) && s.keyTakeaways.length
-            ? `<div class="takeaway"><strong>Poin Kunci Sesi ${s.sessionOrder}:</strong><ul>${s.keyTakeaways
-                .map((k: string) => `<li>${esc(k)}</li>`)
-                .join('')}</ul></div>`
-            : ''
-        }
-      </section>`
-      )
-      .join('');
-
-    const html = `<!doctype html><html lang="id"><head><meta charset="utf-8"><title>Materi Pelatihan RUANG PM — Yayasan Penabulu</title>
-<style>
-body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#25332D;max-width:900px;margin:0 auto;padding:28px;line-height:1.6}
-h1,h2,h3{color:#244C40} .session{border-top:2px solid #397B69;padding-top:18px;margin-top:26px;page-break-inside:avoid}
-.mat{background:#f8faf8;border:1px solid #e1e7e2;border-radius:10px;padding:14px 18px;margin:12px 0}
-.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0} .step{background:#fff;border:1px solid #e1e7e2;border-radius:8px;padding:10px}
-table{width:100%;border-collapse:collapse;margin:10px 0;font-size:0.92rem} th,td{border:1px solid #d5dfd7;padding:8px;text-align:left;vertical-align:top} th{background:#edf4ef;color:#244C40}
-.callout{background:#fcf6e8;border-left:4px solid #D4A052;padding:10px 14px;border-radius:6px;margin-top:10px}
-.takeaway{background:#eef6f1;border-left:4px solid #397B69;padding:10px 14px;border-radius:6px;margin-top:12px}
-@media print{body{padding:10px}}
-</style></head><body>
-<h1>RUANG PM — Modul Materi Pelatihan Manajer Proyek</h1>
-<p><strong>Yayasan Penabulu</strong> · <em>Dari Menjalankan Kegiatan Menuju Mengelola Proyek.</em></p>
-${bodyHtml}
-</body></html>`;
-
-    const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'Materi_RUANG_PM_Yayasan_Penabulu.html';
-    a.click();
-    URL.revokeObjectURL(url);
-    showToast('File materi berhasil diunduh (dapat dibuka offline atau dicetak menjadi PDF).');
+  const handleSaveMaterialsPdf = () => {
+    saveMaterialsAsPptPdf(liveData?.sessions || []);
+    showToast('Pilih "Simpan sebagai PDF / Save as PDF" pada jendela dialog untuk menyimpan slide materi.');
   };
 
   if (loading) {
@@ -730,11 +661,8 @@ ${bodyHtml}
                   </p>
                 </div>
                 <div className="row" style={{ gap: '0.5rem' }}>
-                  <button type="button" className="btn btn-primary btn-sm" onClick={downloadMaterialsHtml}>
-                    ⬇ Unduh File Materi
-                  </button>
-                  <button type="button" className="btn btn-secondary btn-sm" onClick={() => window.print()}>
-                    🖨 Cetak / Simpan PDF
+                  <button type="button" className="btn btn-primary" onClick={handleSaveMaterialsPdf}>
+                    ⬇ Simpan PDF (Format Slide PPT)
                   </button>
                 </div>
               </div>
@@ -785,7 +713,7 @@ ${bodyHtml}
                   </p>
                 </div>
                 <button type="button" className="btn btn-primary" onClick={() => window.print()}>
-                  Cetak / Simpan PDF Ringkasan
+                  ⬇ Simpan PDF Ringkasan
                 </button>
               </div>
 

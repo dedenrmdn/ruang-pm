@@ -911,7 +911,7 @@ export function FacilitatorDeck() {
                   <div className="card" style={{ background: '#fcf8ec', borderColor: 'var(--yellow-reflection)' }}>
                     <strong>2. Simpan Ringkasan &amp; Komitmen 30 Hari</strong>
                     <div className="muted text-sm" style={{ marginTop: '0.25rem' }}>
-                      Buka tab <strong>Komitmen &amp; Ringkasan</strong> untuk mencetak/menyimpan PDF grafik pribadi serta menindaklanjuti komitmen di hari ke-30.
+                      Buka tab <strong>Komitmen &amp; Ringkasan</strong> untuk menyimpan PDF grafik pribadi serta menindaklanjuti komitmen di hari ke-30.
                     </div>
                   </div>
                 </div>
@@ -1081,7 +1081,7 @@ export function FacilitatorDeck() {
                   <div className="row-between no-print">
                     <div className="row">
                       <button type="button" className="btn btn-primary btn-sm" onClick={() => window.print()}>
-                        Cetak / Simpan PDF Laporan Organisasi
+                        ⬇ Simpan PDF Laporan Organisasi
                       </button>
                       <button type="button" className="btn btn-secondary btn-sm" onClick={() => downloadCsv('summary')}>
                         Ekspor CSV Ringkasan
