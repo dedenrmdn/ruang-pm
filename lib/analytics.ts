@@ -285,21 +285,38 @@ export function computeIndividualAnalysis(
 
     case 'ROLE_MATRIX_RULE': {
       const sits = payload.situations || {};
+      const configSits = config.situations || [];
       const ids = Object.keys(sits);
-      let unclearCurrentCount = 0;
-      let proposedShiftsCount = 0;
-      for (const id of ids) {
-        if (sits[id]?.current?.decider === 'Belum jelas') unclearCurrentCount++;
-        if (sits[id]?.current?.decider && sits[id]?.expected?.decider && sits[id].current.decider !== sits[id].expected.decider) {
-          proposedShiftsCount++;
-        }
-      }
+      let clearCount = 0;
+      let unclearCount = 0;
+      let overlapWarnCount = 0;
+      const details = ids.map((id) => {
+        const raw = sits[id]?.current || sits[id] || {};
+        const title = configSits.find((s: any) => s.id === id)?.title || id;
+        const r = raw.executor || '';
+        const a = raw.decider || raw.accountable || '';
+        const c: string[] = Array.isArray(raw.consulted) ? raw.consulted : [];
+        const inf: string[] = Array.isArray(raw.informed) ? raw.informed : [];
+        const hasOverlapCI = c.some((p) => inf.includes(p));
+        const isUnclear = !a || a === 'Belum jelas' || !r || r === 'Belum jelas';
+        if (isUnclear) unclearCount++;
+        else clearCount++;
+        if (hasOverlapCI) overlapWarnCount++;
+        const note = isUnclear
+          ? 'Peran R atau A masih kosong / "Belum jelas" — perlu diklarifikasi agar akuntabilitas tidak kabur.'
+          : hasOverlapCI
+            ? 'Ada pihak yang masuk di C sekaligus I — cukup pilih C (karena pihak yang dikonsultasikan otomatis mengetahui keputusan).'
+            : 'Struktur RACI terdefinisi jelas (1 A dan R teridentifikasi).';
+        return { id, title, r, a, cCount: c.length, iCount: inf.length, isUnclear, hasOverlapCI, note };
+      });
       return {
         answeredSituations: ids.length,
-        unclearCurrentCount,
-        proposedShiftsCount,
-        narrative: `Anda memetakan ${ids.length} situasi Matriks RACI (${unclearCurrentCount} masih "Belum jelas" saat ini, ${proposedShiftsCount} usulan pergeseran Accountable).`,
-        limitation: 'Hasil merupakan pemetaan persepsi dan usulan RACI peserta. Penetapan kewenangan resmi memerlukan validasi manajemen dan kebijakan organisasi.',
+        clearCount,
+        unclearCount,
+        overlapWarnCount,
+        details,
+        narrative: `Anda memetakan ${ids.length} situasi RACI: ${clearCount} sudah jelas struktur R & A-nya, ${unclearCount} masih memiliki peran "Belum jelas"/kosong${overlapWarnCount > 0 ? `, dan ${overlapWarnCount} memiliki tumpang tindih C & I` : ''}.`,
+        limitation: 'Pemetaan ini mengecek kejelasan struktur RACI berdasarkan pemahaman Anda atas tugas & fungsi organisasi; validasi resmi tetap mengacu pada SOP dan kebijakan Yayasan Penabulu.',
       };
     }
 
@@ -784,36 +801,39 @@ export function computeAggregateAnalysis(
         };
       };
       const situationStats = sits.map((sit: any) => {
-        const cDist: Record<string, number> = {};
-        const eDist: Record<string, number> = {};
-        let cTot = 0;
-        let eTot = 0;
-        let unclearC = 0;
+        const rDist: Record<string, number> = {};
+        const aDist: Record<string, number> = {};
+        let rTot = 0;
+        let aTot = 0;
+        let unclearA = 0;
         for (const r of submittedRows) {
-          const entry = r.response_json?.situations?.[sit.id];
-          if (entry?.current?.decider) {
-            cTot++;
-            cDist[entry.current.decider] = (cDist[entry.current.decider] || 0) + 1;
-            if (entry.current.decider === 'Belum jelas') unclearC++;
+          const rawEntry = r.response_json?.situations?.[sit.id];
+          const entry = rawEntry?.current || rawEntry;
+          if (entry?.executor) {
+            rTot++;
+            rDist[entry.executor] = (rDist[entry.executor] || 0) + 1;
           }
-          if (entry?.expected?.decider) {
-            eTot++;
-            eDist[entry.expected.decider] = (eDist[entry.expected.decider] || 0) + 1;
+          const aVal = entry?.decider || entry?.accountable;
+          if (aVal) {
+            aTot++;
+            aDist[aVal] = (aDist[aVal] || 0) + 1;
+            if (aVal === 'Belum jelas') unclearA++;
           }
         }
         return {
           id: sit.id,
           title: sit.title,
-          current: summarize(cDist, cTot),
-          expected: summarize(eDist, eTot),
-          unclearCurrentPct: cTot > 0 ? round1((unclearC / cTot) * 100) : 0,
+          responsible: summarize(rDist, rTot),
+          accountable: summarize(aDist, aTot),
+          current: summarize(aDist, aTot),
+          unclearPct: aTot > 0 ? round1((unclearA / aTot) * 100) : 0,
         };
       });
       return {
         ...base,
         situationStats,
-        narrative: 'Perbandingan RACI saat ini dan RACI yang diharapkan menjadi bahan dialog penajaman delegasi kewenangan.',
-        limitation: 'Hasil merupakan pemetaan persepsi dan usulan RACI peserta. Penetapan kewenangan resmi memerlukan validasi manajemen dan kebijakan organisasi.',
+        narrative: 'Perbandingan pilihan R (Responsible) dan A (Accountable) kelas memperlihatkan sejauh mana pemahaman tugas dan fungsi organisasi sudah selaras antar-PM.',
+        limitation: 'Hasil merupakan pemetaan persepsi peserta terhadap RACI organisasi saat ini; penetapan kewenangan resmi mengacu pada SOP dan kebijakan Yayasan Penabulu.',
       };
     }
 

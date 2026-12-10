@@ -281,35 +281,34 @@ export function validateExerciseResponse(
       const items = payload.situations || {};
       const clean: Record<string, any> = {};
       let answeredCount = 0;
-      const cleanTab = (tabObj: any, sitTitle: string) => {
-        const t = tabObj || {};
+      const cleanEntry = (raw: any, sitTitle: string) => {
+        const t = raw?.current && typeof raw.current === 'object' ? raw.current : raw || {};
         const decider = sanitizeText(t.decider || '', 120);
+        const executor = sanitizeText(t.executor || '', 120);
         if (decider && !allowedParties.includes(decider)) {
-          throw new AppError('VALIDATION_ERROR', `Pihak pemegang keputusan tidak valid pada situasi: ${sitTitle}`);
+          throw new AppError('VALIDATION_ERROR', `Pihak A (Accountable) tidak valid pada situasi: ${sitTitle}`);
+        }
+        if (executor && !allowedParties.includes(executor)) {
+          throw new AppError('VALIDATION_ERROR', `Pihak R (Responsible) tidak valid pada situasi: ${sitTitle}`);
         }
         return {
-          executor: sanitizeText(t.executor || '', 120),
-          accountable: sanitizeText(t.accountable || '', 120),
+          executor,
+          accountable: decider,
           decider,
           consulted: (Array.isArray(t.consulted) ? t.consulted : []).filter((p: string) => allowedParties.includes(p)),
           informed: (Array.isArray(t.informed) ? t.informed : []).filter((p: string) => allowedParties.includes(p)),
-          authorityBasis: sanitizeText(t.authorityBasis || '', 1000),
         };
       };
       for (const sit of situations) {
         const entry = items[sit.id];
         if (!entry) continue;
-        const curr = cleanTab(entry.current, sit.title);
-        const exp = cleanTab(entry.expected, sit.title);
-        if (curr.decider || exp.decider) answeredCount++;
-        clean[sit.id] = {
-          current: curr,
-          expected: exp,
-          commonIssue: sanitizeText(entry.commonIssue || '', 1000),
-          proposedChange: sanitizeText(entry.proposedChange || '', 1000),
-        };
+        const cleaned = cleanEntry(entry, sit.title);
+        if (cleaned.decider || cleaned.executor) {
+          answeredCount++;
+          clean[sit.id] = cleaned;
+        }
       }
-      if (answeredCount === 0) throw new AppError('VALIDATION_ERROR', 'Isi minimal satu situasi pada Matriks Pembagian Peran.');
+      if (answeredCount === 0) throw new AppError('VALIDATION_ERROR', 'Isi minimal satu situasi pada Latihan Matriks RACI.');
       return { situations: clean };
     }
 

@@ -268,21 +268,20 @@ test('Acceptance Test Sesi 4: Matriks Risiko 4×4=16 (Tinggi) -> 2×4=8 (Sedang)
   assert.equal(r.increasedWarning, false);
 });
 
-test('Acceptance Test Sesi 5: Matriks Peran mendeteksi hasil seri tanpa menetapkan pemenang tunggal', () => {
+test('Acceptance Test Sesi 5: Matriks RACI tunggal mendeteksi seri tanpa menetapkan pemenang tunggal', () => {
   const ex = getExerciseById('ORGANISATIONAL_ROLE_MATRIX')!;
   const firstSitId = ex.configuration.situations[0].id;
   const agg = computeAggregateAnalysis(
     ex,
     [
-      { response_status: 'submitted', response_json: { situations: { [firstSitId]: { current: { decider: 'Manajer Proyek' }, expected: { decider: 'Manajer Proyek' } } } } },
-      { response_status: 'submitted', response_json: { situations: { [firstSitId]: { current: { decider: 'Direktur Program' }, expected: { decider: 'Manajer Proyek' } } } } },
+      { response_status: 'submitted', response_json: { situations: { [firstSitId]: { executor: 'Tim Proyek', decider: 'Manajer Proyek', consulted: [], informed: [] } } } },
+      { response_status: 'submitted', response_json: { situations: { [firstSitId]: { executor: 'Tim Proyek', decider: 'Direktur Program', consulted: [], informed: [] } } } },
     ],
     { minAggregateResponses: 1 }
   );
-  assert.equal(agg.situationStats[0].current.hasTie, true);
-  assert.equal(agg.situationStats[0].current.dominantParty, null);
-  assert.equal(agg.situationStats[0].expected.hasTie, false);
-  assert.equal(agg.situationStats[0].expected.dominantParty, 'Manajer Proyek');
+  assert.equal(agg.situationStats[0].accountable.hasTie, true);
+  assert.equal(agg.situationStats[0].accountable.dominantParty, null);
+  assert.equal(agg.situationStats[0].responsible.dominantParty, 'Tim Proyek');
 });
 
 // 4. Keamanan: Token HMAC, Role Enforcement, Expiry, XSS & CSV Formula Injection

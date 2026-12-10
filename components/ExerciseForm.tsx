@@ -40,7 +40,6 @@ export function ExerciseForm({
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [caseTab, setCaseTab] = useState('umum');
-  const [roleTab, setRoleTab] = useState<'current' | 'expected'>('current');
   const [activeScenarioIdx, setActiveScenarioIdx] = useState(0);
 
   // Idea Wall state
@@ -1368,78 +1367,69 @@ export function ExerciseForm({
           </div>
         )}
 
-        {/* 11. ROLE MATRIX (Sesi 5: Latihan Matriks RACI — Praktik Saat Ini vs Harapan) */}
+        {/* 11. ROLE MATRIX (Sesi 5: Latihan Matriks RACI — Murni R / A / C / I) */}
         {exercise.exerciseType === 'role_matrix' && (
           <div className="stack-md">
             <div className="callout callout-info text-sm">
               <strong>Panduan Singkat RACI:</strong>{' '}
-              <strong>R</strong> = Responsible (Pelaksana) · <strong>A</strong> = Accountable (Pemegang Keputusan Akhir — wajib tepat 1) ·{' '}
+              <strong>R</strong> = Responsible (Pelaksana) · <strong>A</strong> = Accountable (Pemegang Keputusan Akhir — tepat 1) ·{' '}
               <strong>C</strong> = Consulted (Dikonsultasikan, bisa &gt;1) · <strong>I</strong> = Informed (Diinformasikan, bisa &gt;1).
               <div className="muted" style={{ marginTop: '0.25rem' }}>
-                Isi minimal 1 situasi yang paling relevan dengan proyek Anda pada Tab A dan Tab B (semakin lengkap semakin kaya bahan refleksi).
+                Petakan RACI sesuai tugas &amp; fungsi organisasi saat ini untuk menilai apakah pembagian peran sudah jelas dan tepat.
               </div>
             </div>
 
-            <div className="tabs">
-              <button type="button" className={`tab-btn ${roleTab === 'current' ? 'active' : ''}`} onClick={() => setRoleTab('current')}>
-                Tab A — Praktik RACI Saat Ini
-              </button>
-              <button type="button" className={`tab-btn ${roleTab === 'expected' ? 'active' : ''}`} onClick={() => setRoleTab('expected')}>
-                Tab B — RACI yang Diharapkan
-              </button>
-            </div>
-
             {(config.situations || []).map((sit: any, idx: number) => {
-              const entry = payload.situations?.[sit.id] || { current: {}, expected: {} };
-              const sub = entry[roleTab] || {};
+              const rawEntry = payload.situations?.[sit.id];
+              const sub = rawEntry?.current || rawEntry || {};
               const parties: string[] = config.parties || APP_CONFIG.DEFAULT_ORG_PARTIES;
-              const setRoleField = (k: string, v: any) =>
+              const setRoleField = (patch: Record<string, any>) =>
                 updatePayload({
                   ...payload,
                   situations: {
                     ...(payload.situations || {}),
-                    [sit.id]: { ...entry, [roleTab]: { ...sub, [k]: v } },
+                    [sit.id]: { ...sub, ...patch },
                   },
-                });
-              const setTopField = (k: string, v: string) =>
-                updatePayload({
-                  ...payload,
-                  situations: { ...(payload.situations || {}), [sit.id]: { ...entry, [k]: v } },
                 });
 
               const toggleMulti = (field: 'consulted' | 'informed', party: string) => {
                 const list: string[] = Array.isArray(sub[field]) ? sub[field] : [];
                 const next = list.includes(party) ? list.filter((p) => p !== party) : [...list, party];
-                setRoleField(field, next);
+                setRoleField({ [field]: next });
               };
 
               return (
                 <div key={sit.id} className="card stack-sm" style={{ padding: '0.95rem' }}>
                   <strong>
-                    {idx + 1}. {sit.title} ({roleTab === 'current' ? 'Praktik Saat Ini' : 'RACI Diharapkan'})
+                    {idx + 1}. {sit.title}
                   </strong>
                   <div className="grid-2">
                     <div className="field">
                       <label>R — Responsible (Pelaksana)</label>
-                      <select className="select" disabled={readOnly} value={sub.executor || ''} onChange={(e) => setRoleField('executor', e.target.value)}>
+                      <select
+                        className="select"
+                        disabled={readOnly}
+                        value={sub.executor || ''}
+                        onChange={(e) => setRoleField({ executor: e.target.value })}
+                      >
                         <option value="">— Pilih pihak R —</option>
-                        {parties.map((p) => <option key={p} value={p}>{p}</option>)}
+                        {parties.map((p) => (
+                          <option key={p} value={p}>{p}</option>
+                        ))}
                       </select>
                     </div>
                     <div className="field">
                       <label>A — Accountable (Pemegang Keputusan Akhir — Tepat 1) *</label>
-                      <select className="select" disabled={readOnly} value={sub.decider || ''} onChange={(e) => {
-                        const val = e.target.value;
-                        updatePayload({
-                          ...payload,
-                          situations: {
-                            ...(payload.situations || {}),
-                            [sit.id]: { ...entry, [roleTab]: { ...sub, decider: val, accountable: val } },
-                          },
-                        });
-                      }}>
+                      <select
+                        className="select"
+                        disabled={readOnly}
+                        value={sub.decider || ''}
+                        onChange={(e) => setRoleField({ decider: e.target.value, accountable: e.target.value })}
+                      >
                         <option value="">— Pilih tepat 1 pihak A —</option>
-                        {parties.map((p) => <option key={p} value={p}>{p}</option>)}
+                        {parties.map((p) => (
+                          <option key={p} value={p}>{p}</option>
+                        ))}
                       </select>
                     </div>
                   </div>
@@ -1480,29 +1470,6 @@ export function ExerciseForm({
                         ))}
                       </div>
                     </details>
-                  </div>
-                  <div className="grid-3">
-                    <input
-                      className="input"
-                      disabled={readOnly}
-                      placeholder="Dasar kewenangan (SOP / kontrak / belum jelas)"
-                      value={sub.authorityBasis || ''}
-                      onChange={(e) => setRoleField('authorityBasis', e.target.value)}
-                    />
-                    <input
-                      className="input"
-                      disabled={readOnly}
-                      placeholder="Persoalan yang sering terjadi"
-                      value={entry.commonIssue || ''}
-                      onChange={(e) => setTopField('commonIssue', e.target.value)}
-                    />
-                    <input
-                      className="input"
-                      disabled={readOnly}
-                      placeholder="Perubahan RACI yang diusulkan"
-                      value={entry.proposedChange || ''}
-                      onChange={(e) => setTopField('proposedChange', e.target.value)}
-                    />
                   </div>
                 </div>
               );

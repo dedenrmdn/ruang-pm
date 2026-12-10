@@ -321,6 +321,37 @@ export function IndividualAnalysisView({
         </div>
       )}
 
+      {exerciseId === 'ORGANISATIONAL_ROLE_MATRIX' && Array.isArray(analysis.details) && (
+        <div className="stack-sm">
+          <div className="row">
+            <span className="badge badge-green">{analysis.clearCount} RACI Jelas</span>
+            {analysis.unclearCount > 0 && <span className="badge badge-yellow">{analysis.unclearCount} Perlu Klarifikasi</span>}
+            {analysis.overlapWarnCount > 0 && <span className="badge badge-red">{analysis.overlapWarnCount} Tumpang Tindih C &amp; I</span>}
+          </div>
+          {analysis.details.map((d: any) => (
+            <div
+              key={d.id}
+              className="card stack-sm"
+              style={{
+                padding: '0.75rem 1rem',
+                borderLeft: `4px solid ${d.isUnclear || d.hasOverlapCI ? '#D4A052' : '#397B69'}`,
+              }}
+            >
+              <div className="row-between">
+                <strong>{d.title}</strong>
+                <span className={`badge ${d.isUnclear || d.hasOverlapCI ? 'badge-yellow' : 'badge-green'}`}>
+                  {d.isUnclear ? 'Perlu Klarifikasi' : d.hasOverlapCI ? 'Cek C & I' : '✓ Struktur Jelas'}
+                </span>
+              </div>
+              <div className="text-sm">
+                <strong>R:</strong> {d.r || '-'} · <strong>A:</strong> {d.a || '-'} · <strong>C:</strong> {d.cCount} pihak · <strong>I:</strong> {d.iCount} pihak
+              </div>
+              <div className="muted text-sm">{d.note}</div>
+            </div>
+          ))}
+        </div>
+      )}
+
       {analysis.narrative && <div className="callout">{analysis.narrative}</div>}
 
       {Array.isArray(analysis.reflectionQuestions) && analysis.reflectionQuestions.length > 0 && (
@@ -717,33 +748,29 @@ export function AggregateAnalysisView({
           <table className="data-table">
             <thead>
               <tr>
-                <th>Situasi RACI</th>
-                <th>A (Accountable) Saat Ini</th>
-                <th>Belum Jelas</th>
-                <th>A (Accountable) Diharapkan</th>
+                <th>Situasi Organisasi</th>
+                <th>R (Responsible / Pelaksana) Terbanyak</th>
+                <th>A (Accountable / Keputusan) Terbanyak</th>
+                <th>% A &ldquo;Belum Jelas&rdquo;</th>
               </tr>
             </thead>
             <tbody>
-              {aggregate.situationStats.map((s: any) => (
-                <tr key={s.id}>
-                  <td style={{ fontWeight: 600 }}>{s.title}</td>
-                  <td>
-                    {s.current.hasTie
-                      ? `Seri: ${s.current.tiedParties.join(' / ')}`
-                      : s.current.dominantParty
-                        ? `${s.current.dominantParty} (${s.current.agreementRate}%)`
-                        : '-'}
-                  </td>
-                  <td>{s.unclearCurrentPct}%</td>
-                  <td>
-                    {s.expected.hasTie
-                      ? `Seri: ${s.expected.tiedParties.join(' / ')}`
-                      : s.expected.dominantParty
-                        ? `${s.expected.dominantParty} (${s.expected.agreementRate}%)`
-                        : '-'}
-                  </td>
-                </tr>
-              ))}
+              {aggregate.situationStats.map((s: any) => {
+                const fmtParty = (p: any) =>
+                  !p || !p.validCount
+                    ? '-'
+                    : p.hasTie
+                      ? `Seri: ${p.tiedParties.join(' / ')}`
+                      : `${p.dominantParty} (${p.agreementRate}%)`;
+                return (
+                  <tr key={s.id}>
+                    <td style={{ fontWeight: 600 }}>{s.title}</td>
+                    <td>{fmtParty(s.responsible)}</td>
+                    <td>{fmtParty(s.accountable || s.current)}</td>
+                    <td>{s.unclearPct ?? 0}%</td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
