@@ -187,7 +187,7 @@ export const SESSIONS: SessionDef[] = [
         'Tindakan prioritas mana yang berada dalam kewenangan PM dan mana yang wajib dieskalasi?',
       ],
       halDiperhatikan: 'Gunakan distribusi penilaian anonim seluruh peserta untuk membedah ketajaman bukti tanpa membuat peringkat individu.',
-      pokokPembahasan: 'Deviasi anggaran +Rp680 juta (+17 poin %), ketimpangan kegiatan vs keluaran, keterlambatan mitra, keluhan warga, serta sinergi QUILL & TILIK.',
+      pokokPembahasan: 'Deviasi anggaran WE for JET +Rp1,87 miliar (+17 poin %, sisa Rp3,08 miliar), rasio 5 staf untuk 6 mitra di 3 kabupaten, ketimpangan kegiatan vs keluaran, keterlambatan mitra, keluhan warga, serta sinergi QUILL & TILIK.',
       pesanUtama: 'Kesehatan proyek tidak ditentukan oleh banyaknya kegiatan yang selesai, melainkan keseimbangan kualitas, hasil, sumber daya, dan risiko.',
       kaitanPenabulu: 'Hubungkan prinsip membaca indikator ini dengan pemanfaatan harian QUILL dan pemantauan strategis di TILIK Dashboard.',
     },
@@ -1065,15 +1065,15 @@ export const EXERCISES: ExerciseDef[] = [
     defaultTimerMinutes: 20,
     configuration: {
       caseData: {
-        isFictionalNotice: 'STUDI KASUS FIKTIF — Data di bawah ini disusun khusus untuk simulasi pembelajaran analisis kesehatan proyek dan bukan data proyek nyata Penabulu.',
-        projectName: 'Proyek Penguatan Ekonomi dan Ketahanan Masyarakat',
+        isFictionalNotice: 'STUDI KASUS SIMULASI PEMBELAJARAN (WE for JET) — Profil proyek mengadaptasi skala WE for JET (Rp11 miliar, 6 mitra, 3 kabupaten, 5 staf), sedangkan angka capaian & kendala di bawah ini adalah skenario fiktif untuk latihan analisis kesehatan proyek, bukan laporan kondisi aktual proyek.',
+        projectName: 'WE for JET — Proyek Pemberdayaan Perempuan untuk Transisi Energi Berkeadilan (Simulasi)',
         overview: {
           duration: '24 bulan',
           elapsed: '12 bulan (50%)',
-          totalBudget: 4000000000,
-          partnersCount: '4 organisasi mitra',
+          totalBudget: 11000000000,
+          partnersCount: '6 organisasi mitra',
           interventionAreas: '3 kabupaten',
-          staffCount: '8 orang staf proyek',
+          staffCount: '5 orang staf proyek',
         },
         performanceMetrics: [
           { id: 'budget', label: 'Penyerapan anggaran', targetPct: 55, actualPct: 72 },
@@ -1083,46 +1083,46 @@ export const EXERCISES: ExerciseDef[] = [
           { id: 'reach', label: 'Jangkauan masyarakat', targetPct: 50, actualPct: 35 },
         ],
         financial: {
-          totalBudget: 4000000000,
-          plannedSpend: 2200000000,
-          actualSpend: 2880000000,
-          remainingBudget: 1120000000,
+          totalBudget: 11000000000,
+          plannedSpend: 6050000000,
+          actualSpend: 7920000000,
+          remainingBudget: 3080000000,
           plannedPct: 55,
           actualPct: 72,
         },
         tabs: {
           overviewNarrative:
-            'Bayangkan Anda memimpin “Proyek Penguatan Ekonomi dan Ketahanan Masyarakat” berdurasi 24 bulan dengan anggaran total Rp4 miliar, dijalankan bersama 8 staf proyek dan 4 organisasi mitra di 3 kabupaten. Saat ini proyek tepat berada di tengah jalan (bulan ke-12 / 50% waktu berlalu). Baca setiap tab di bawah ini seperti membaca laporan nyata proyek Anda.',
+            'Bayangkan Anda memimpin proyek simulasi “WE for JET” berdurasi 24 bulan dengan anggaran total Rp11 miliar, dijalankan bersama 5 orang staf proyek dan 6 organisasi mitra di 3 kabupaten. Saat ini proyek tepat berada di tengah jalan (bulan ke-12 / 50% waktu berlalu). Baca setiap tab di bawah ini seperti membaca laporan nyata proyek Anda.',
           programNarrative:
-            'Di lapangan, tim terlihat sangat sibuk: 80% kegiatan sudah terlaksana (melampaui target bulan ke-12 sebesar 65%) karena tim menggelar beberapa kegiatan tambahan untuk mengejar target. Namun saat kita melihat hasilnya, baru 45% keluaran yang tercapai (padahal targetnya 60%), pencapaian hasil baru 20% (target 30%), dan warga yang terjangkau baru 35% (target 50%). Artinya, banyak acara berlangsung, tetapi perubahan yang ditargetkan masih tertinggal cukup jauh.',
+            'Di lapangan, tim dan 6 mitra terlihat sangat sibuk: 80% kegiatan sudah terlaksana (melampaui target bulan ke-12 sebesar 65%) karena digelar beberapa kegiatan tambahan untuk mengejar target. Namun saat kita melihat hasilnya, baru 45% keluaran yang tercapai (padahal targetnya 60%), pencapaian hasil baru 20% (target 30%), dan warga yang terjangkau baru 35% (target 50%). Artinya, banyak acara berlangsung, tetapi perubahan yang ditargetkan masih tertinggal cukup jauh.',
           financialNarrative:
-            'Dari total anggaran Rp4 miliar, rencana pengeluaran hingga bulan ke-12 seharusnya Rp2,2 miliar (55%). Kenyataannya, uang yang sudah terpakai mencapai Rp2,88 miliar (72%) — artinya kita sudah belanja Rp680 juta lebih banyak (+17 poin %) dari rencana awal. Sisa dana tinggal Rp1,12 miliar untuk menopang 12 bulan ke depan sekaligus mengejar 55% keluaran yang belum tercapai, sementara proyeksi biaya tersisa belum dibuat.',
+            'Dari total anggaran Rp11 miliar, rencana pengeluaran hingga bulan ke-12 seharusnya Rp6,05 miliar (55%). Kenyataannya, uang yang sudah terpakai mencapai Rp7,92 miliar (72%) — artinya pengeluaran sudah melampaui rencana sebesar +Rp1,87 miliar (+17 poin %). Sisa dana tinggal Rp3,08 miliar untuk menopang 12 bulan ke depan bersama 6 mitra sekaligus mengejar 55% keluaran yang belum tercapai, sementara proyeksi biaya tersisa belum dibuat.',
           teamNarrative:
-            'Proyek ini didukung 8 staf di 3 kabupaten, tetapi satu staf kunci pendamping usaha baru saja mengundurkan diri bulan lalu dan penggantinya belum ada. Karena tim juga menambah berbagai kegiatan untuk mengejar target, jam kerja staf tersisa semakin padat dan rawan kelelahan.',
+            'Dengan anggaran Rp11 miliar dan 6 mitra di 3 kabupaten, proyek ini dikelola oleh tim ramping sebanyak 5 orang staf proyek. Satu staf kunci baru saja mengundurkan diri bulan lalu dan penggantinya belum ada. Karena tim juga menambah berbagai kegiatan untuk mengejar target, beban kerja 4 staf tersisa semakin padat dan rawan kelelahan.',
           partnershipNarrative:
-            'Dari 4 organisasi mitra pelaksana lokal, 2 mitra terlambat menyampaikan laporan kegiatan maupun laporan keuangan pada periode terakhir. Sampai hari ini, tim proyek belum sempat melakukan verifikasi langsung ke lapangan untuk mencari tahu apa yang sebenarnya terjadi pada kedua mitra tersebut.',
+            'Dari 6 organisasi mitra pelaksana lokal di 3 kabupaten, 2 mitra terlambat menyampaikan laporan kegiatan maupun laporan keuangan pada periode terakhir. Sampai hari ini, tim proyek yang ramping belum sempat melakukan verifikasi langsung ke lapangan untuk mencari tahu apa yang sebenarnya terjadi pada kedua mitra tersebut.',
           riskNarrative:
-            'Warga di dua kecamatan mulai mengeluhkan jadwal kegiatan yang sering bentrok dengan waktu kerja mereka. Selain itu, kualitas beberapa keluaran belum diverifikasi oleh tim MEAL, sementara donor sudah menjadwalkan kunjungan monitoring lapangan dalam 2 bulan lagi.',
+            'Kelompok perempuan dan warga di dua kecamatan mulai mengeluhkan jadwal kegiatan yang sering bentrok dengan waktu kerja harian mereka. Selain itu, kualitas beberapa keluaran belum diverifikasi oleh tim MEAL, sementara donor sudah menjadwalkan kunjungan monitoring lapangan dalam 2 bulan lagi.',
           program: [
-            'Pelaksanaan kegiatan mencapai 80% (target 65%), karena tim menggelar sejumlah kegiatan tambahan untuk mengejar target.',
+            'Pelaksanaan kegiatan mencapai 80% (target 65%), karena tim dan mitra menggelar sejumlah kegiatan tambahan untuk mengejar target.',
             'Pencapaian keluaran baru 45% (target 60%) dan pencapaian hasil baru 20% (target 30%).',
             'Jangkauan masyarakat baru 35% terhadap target periode berjalan 50%.',
             'Kualitas beberapa keluaran di lapangan belum diverifikasi oleh tim MEAL.',
           ],
           financial: [
-            'Anggaran total Rp4.000.000.000 (24 bulan); rencana pengeluaran kumulatif bulan ke-12 sebesar Rp2.200.000.000 (55%).',
-            'Realisasi pengeluaran sudah Rp2.880.000.000 (72%), atau melampaui rencana +Rp680.000.000 (+17 poin persentase).',
-            'Sisa anggaran Rp1.120.000.000 harus menopang 12 bulan tersisa beserta 55% keluaran yang belum tercapai.',
-            'Belum tersedia rincian proyeksi biaya tersisa (forecast) per pos anggaran maupun status komitmen kontrak mitra.',
+            'Anggaran total Rp11.000.000.000 (24 bulan); rencana pengeluaran kumulatif bulan ke-12 sebesar Rp6.050.000.000 (55%).',
+            'Realisasi pengeluaran sudah Rp7.920.000.000 (72%), atau melampaui rencana +Rp1.870.000.000 (+17 poin persentase).',
+            'Sisa anggaran Rp3.080.000.000 harus menopang 12 bulan tersisa bersama 6 mitra beserta 55% keluaran yang belum tercapai.',
+            'Belum tersedia rincian proyeksi biaya tersisa (forecast) per pos anggaran maupun status komitmen kontrak 6 mitra.',
           ],
           team: [
-            'Total 8 staf proyek tersebar di 3 kabupaten.',
-            'Satu staf kunci bidang pendampingan usaha baru saja mengundurkan diri bulan lalu dan posisinya belum terisi.',
-            'Beban pelaksanaan kegiatan tambahan meningkatkan jam kerja lembur staf lapangan.',
+            'Total 5 orang staf proyek mengelola skala anggaran Rp11 miliar dan 6 mitra di 3 kabupaten.',
+            'Satu staf kunci baru saja mengundurkan diri bulan lalu dan posisinya belum terisi.',
+            'Beban pelaksanaan kegiatan tambahan meningkatkan jam kerja lembur 4 staf lapangan yang tersisa.',
           ],
           partnership: [
-            'Proyek bekerja sama dengan 4 organisasi mitra pelaksana.',
-            'Dua mitra terlambat menyampaikan laporan naratif dan keuangan dalam periode terakhir.',
+            'Proyek bekerja sama dengan 6 organisasi mitra pelaksana di 3 kabupaten.',
+            'Dua dari enam mitra terlambat menyampaikan laporan naratif dan keuangan dalam periode terakhir.',
             'Belum dilakukan verifikasi lapangan terhadap penyebab keterlambatan laporan kedua mitra tersebut.',
           ],
           risk_accountability: [
@@ -1137,8 +1137,8 @@ export const EXERCISES: ExerciseDef[] = [
           stageId: 'base',
           label: 'Tahap 1 — Informasi Dasar',
           items: [
-            'Data kuantitatif program, keuangan, dan profil umum proyek tersedia pada tab di atas.',
-            'Perhatikan kesenjangan antara kegiatan (80%), serapan anggaran (72%), dan keluaran (45%).',
+            'Data kuantitatif program, keuangan (Rp11 miliar), dan profil umum WE for JET tersedia pada tab di atas.',
+            'Perhatikan kesenjangan antara kegiatan (80%), serapan anggaran (72% / Rp7,92 miliar), dan keluaran (45%).',
           ],
         },
         {
@@ -1146,7 +1146,7 @@ export const EXERCISES: ExerciseDef[] = [
           label: 'Tahap 2 — Pembaruan Mitra & Tim (Dibuka Fasilitator)',
           items: [
             'Salah satu dari dua mitra yang terlambat lapor mengalami pergantian koordinator lapangan tanpa pemberitahuan resmi.',
-            'Beban kerja staf tersisa meningkat 30% sejak staf kunci mengundurkan diri.',
+            'Dengan tim hanya 5 staf (1 mengundurkan diri), beban kerja 4 staf tersisa meningkat tajam dalam mendampingi 6 mitra di 3 kabupaten.',
           ],
         },
         {
@@ -1154,7 +1154,7 @@ export const EXERCISES: ExerciseDef[] = [
           label: 'Tahap 3 — Pembaruan Masyarakat & Donor (Dibuka Fasilitator)',
           items: [
             'Kelompok perempuan menyampaikan lokasi pelatihan jauh dan waktunya berbenturan dengan aktivitas ekonomi harian.',
-            'Donor meminta laporan proyeksi anggaran dan rencana pemulihan target keluaran sebelum kunjungan monitoring 2 bulan mendatang.',
+            'Donor meminta laporan proyeksi anggaran (sisa Rp3,08 miliar) dan rencana pemulihan target keluaran sebelum kunjungan monitoring 2 bulan mendatang.',
           ],
         },
       ],
@@ -1169,12 +1169,13 @@ export const EXERCISES: ExerciseDef[] = [
       ],
       facilitatorDiscussion: [
         'Banyak kegiatan terlaksana (80%) belum tentu menunjukkan keberhasilan ketika keluaran (45%), hasil (20%), dan jangkauan (35%) tertinggal.',
-        'Penyerapan anggaran 72% (+Rp680 juta di atas rencana 55%) dengan sisa Rp1,12 miliar untuk 12 bulan memerlukan analisis proyeksi biaya.',
-        'Keterlambatan laporan dari dua mitra dapat menutupi persoalan pelaksanaan, kualitas, atau tata kelola keuangan mitra.',
+        'Penyerapan anggaran 72% (Rp7,92 miliar; +Rp1,87 miliar di atas rencana Rp6,05 miliar) dengan sisa Rp3,08 miliar untuk 12 bulan bersama 6 mitra memerlukan analisis proyeksi biaya segera.',
+        'Rasio 5 staf proyek (1 mengundurkan diri) untuk Rp11 miliar dan 6 mitra di 3 kabupaten menunjukkan risiko kapasitas tim yang perlu ditangani secara realistis.',
+        'Keterlambatan laporan dari 2 dari 6 mitra dapat menutupi persoalan pelaksanaan, kualitas, atau tata kelola keuangan mitra.',
         'Keluhan masyarakat mengenai jadwal kegiatan menunjukkan celah akuntabilitas yang wajib ditindaklanjuti.',
         'Tindakan korektif harus terhubung dengan akar persoalan, bukan sekadar menambah kegiatan baru.',
         'PM wajib mempertimbangkan batas kewenangan sebelum mengubah rencana kerja, target, atau realokasi anggaran.',
-        'Informasi kesehatan proyek — termasuk melalui TILIK Dashboard Penabulu — harus dipakai mengambil keputusan, bukan sekadar pelaporan.',
+        'Informasi kesehatan proyek — termasuk melalui QUILL (BVA) & TILIK Dashboard — harus dipakai mengambil keputusan, bukan sekadar pelaporan.',
       ],
     },
   },

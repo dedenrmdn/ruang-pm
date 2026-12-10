@@ -230,10 +230,16 @@ test('Acceptance Test Sesi 2: Indikator N/A dikeluarkan dari penyebut skor kelen
   assert.equal(res.overallPercentage, 75);
 });
 
-test('Acceptance Test Sesi 3: Deviasi anggaran menggunakan target periode berjalan (Rp2,88M - Rp2,2M = +Rp680jt)', () => {
+test('Acceptance Test Sesi 3: WE for JET (Rp11M, 6 mitra, 3 kab, 5 staf) deviasi target periode berjalan (Rp7,92M - Rp6,05M = +Rp1,87M)', () => {
   const ex = getExerciseById('PROJECT_HEALTH_SIMULATOR')!;
+  const ov = ex.configuration.caseData.overview;
+  assert.equal(ov.totalBudget, 11000000000);
+  assert.ok(ov.partnersCount.includes('6'));
+  assert.ok(ov.interventionAreas.includes('3'));
+  assert.ok(ov.staffCount.includes('5'));
   const fin = ex.configuration.caseData.financial;
-  assert.equal(fin.actualSpend - fin.plannedSpend, 680000000);
+  assert.equal(fin.actualSpend - fin.plannedSpend, 1870000000);
+  assert.equal(fin.remainingBudget, 3080000000);
   const bud = ex.configuration.caseData.performanceMetrics[0];
   assert.equal(bud.targetPct, 55);
   assert.equal(bud.actualPct, 72);
