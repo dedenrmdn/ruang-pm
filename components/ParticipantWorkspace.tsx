@@ -561,10 +561,16 @@ ${bodyHtml}
               </div>
             ) : (
               <>
-                {timer && !timer.expired && liveData?.activeExercise?.control?.accessStatus === 'open' && (
+                {timer && liveData?.activeExercise?.control?.accessStatus === 'open' && (
                   <div className="callout callout-warning row-between">
-                    <strong>Waktu Pengisian Tersisa:</strong>
-                    <span style={{ fontSize: '1.35rem', fontWeight: 800, color: 'var(--green-dark)' }}>{timer.text}</span>
+                    <strong>
+                      {timer.expired
+                        ? 'Waktu pengingat selesai — Anda tetap dapat menyelesaikan & mengirim jawaban hingga fasilitator menutup pengisian.'
+                        : 'Waktu Pengisian Tersisa:'}
+                    </strong>
+                    <span style={{ fontSize: '1.35rem', fontWeight: 800, color: 'var(--green-dark)' }}>
+                      {timer.expired ? '00:00' : timer.text}
+                    </span>
                   </div>
                 )}
 
