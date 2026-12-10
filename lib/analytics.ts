@@ -115,6 +115,36 @@ export function computeIndividualAnalysis(
       };
     }
 
+    case 'RESULTS_CHAIN_RULE': {
+      const sits = config.situations || [];
+      const selections = payload.selections || {};
+      let correctCount = 0;
+      const items = sits.map((s: any) => {
+        const chosen = selections[s.id] || '';
+        const isCorrect = chosen === s.recommendedApproach;
+        if (isCorrect) correctCount++;
+        return {
+          id: s.id,
+          caseId: s.caseId,
+          caseTitle: s.caseTitle,
+          title: s.title,
+          chosen,
+          correctAnswer: s.recommendedApproach,
+          isCorrect,
+          explanation: s.explanation || '',
+        };
+      });
+      const accuracyPct = sits.length ? round1((correctCount / sits.length) * 100) : 0;
+      return {
+        correctCount,
+        totalItems: sits.length,
+        accuracyPct,
+        items,
+        narrative: `Anda memetakan ${correctCount} dari ${sits.length} pernyataan (${accuracyPct}%) tepat sesuai tahapan rantai perubahan. Pelajari rincian benar/salah di bawah — terutama perbedaan Keluaran (Output), Pemanfaatan Keluaran (Use of Output), dan Hasil (Outcome).`,
+        limitation: 'Latihan ini bertujuan mempertajam pemahaman rantai perubahan proyek, bukan penilaian kinerja individu.',
+      };
+    }
+
     case 'READINESS_CHECK_RULE': {
       const dims = config.dimensions || [];
       const ratings = payload.ratings || {};
@@ -471,6 +501,49 @@ export function computeAggregateAnalysis(
       };
     }
 
+    case 'RESULTS_CHAIN_RULE': {
+      const sits = config.situations || [];
+      const opts = config.options || [];
+      const itemStats = sits.map((s: any) => {
+        const dist: Record<string, number> = Object.fromEntries(opts.map((o: string) => [o, 0]));
+        let correctCnt = 0;
+        for (const r of submittedRows) {
+          const ch = r.response_json?.selections?.[s.id];
+          if (ch && dist[ch] !== undefined) dist[ch]++;
+          if (ch === s.recommendedApproach) correctCnt++;
+        }
+        let topChoice = '';
+        let maxC = 0;
+        for (const o of opts) {
+          if (dist[o] > maxC) {
+            maxC = dist[o];
+            topChoice = o;
+          }
+        }
+        return {
+          id: s.id,
+          caseId: s.caseId,
+          caseTitle: s.caseTitle,
+          title: s.title,
+          correctAnswer: s.recommendedApproach,
+          explanation: s.explanation || '',
+          topChoice,
+          correctCount: correctCnt,
+          correctPct: round1((correctCnt / validCount) * 100),
+        };
+      });
+      const avgAccuracy = itemStats.length ? round1(mean(itemStats.map((x: any) => x.correctPct))) : 0;
+      const trickiest = [...itemStats].sort((a, b) => a.correctPct - b.correctPct)[0];
+      return {
+        ...base,
+        averageAccuracyPct: avgAccuracy,
+        itemStats,
+        narrative: trickiest
+          ? `Rata-rata ketepatan kelas sebesar ${avgAccuracy}%. Pernyataan yang paling sering tertukar: "${trickiest.title}" (${trickiest.correctPct}% tepat; jawaban tepat: ${trickiest.correctAnswer}).`
+          : `Rata-rata ketepatan kelas sebesar ${avgAccuracy}%.`,
+      };
+    }
+
     case 'READINESS_CHECK_RULE': {
       const dims = config.dimensions || [];
       const overalls = submittedRows
@@ -527,14 +600,48 @@ export function computeAggregateAnalysis(
     }
 
     case 'MINIMUM_STANDARD_RULE': {
-      const entries = submittedRows.map((r, idx) => ({
-        respondentLabel: `Peserta #${idx + 1}`,
-        answers: r.response_json?.answers || {},
-      }));
+      const formatFieldVal = (val: any) => {
+        if (!val) return { selected: [], other: '' };
+        if (typeof val === 'string') return { selected: [], other: val };
+        return {
+          selected: Array.isArray(val.selected) ? val.selected : [],
+          other: typeof val.other === 'string' ? val.other : '',
+        };
+      };
+      const entries = submittedRows.map((r, idx) => {
+        const raw = r.response_json?.answers || {};
+        return {
+          respondentLabel: `Peserta #${idx + 1}`,
+          answers: {
+            minimum_standard: formatFieldVal(raw.minimum_standard),
+            scalable_instruments: formatFieldVal(raw.scalable_instruments),
+            org_to_develop: formatFieldVal(raw.org_to_develop),
+            unit_support_needed: formatFieldVal(raw.unit_support_needed),
+          },
+        };
+      });
+      // Hitung frekuensi opsi terpilih per kolom
+      const fields = config.fields || [];
+      const fieldSummaries = fields.map((f: any) => {
+        const counts: Record<string, number> = {};
+        const others: string[] = [];
+        for (const e of entries) {
+          const cell = (e.answers as any)[f.id];
+          for (const opt of cell?.selected || []) {
+            counts[opt] = (counts[opt] || 0) + 1;
+          }
+          if (cell?.other) others.push(cell.other);
+        }
+        const topOptions = Object.entries(counts)
+          .map(([label, count]) => ({ label, count, percentage: round1((count / validCount) * 100) }))
+          .sort((a, b) => b.count - a.count);
+        return { id: f.id, label: f.label, topOptions, others };
+      });
       return {
         ...base,
         entries,
-        narrative: `Terkumpul usulan standar minimum instrumen proyek dari ${validCount} peserta (ditampilkan anonim).`,
+        fieldSummaries,
+        narrative: `Terkumpul pilihan & usulan standar minimum instrumen proyek dari ${validCount} peserta (ditampilkan anonim dalam tabel).`,
       };
     }
 

@@ -183,6 +183,52 @@ export function IndividualAnalysisView({
         </div>
       )}
 
+      {exerciseId === 'RESULTS_CHAIN_CLASSIFICATION' && Array.isArray(analysis.items) && (
+        <div className="stack-md">
+          <div className="row">
+            <span className="badge badge-green">
+              Ketepatan Anda: {analysis.correctCount} / {analysis.totalItems} tepat ({analysis.accuracyPct}%)
+            </span>
+          </div>
+          {(['case_1', 'case_2'] as const).map((cid) => {
+            const caseItems = analysis.items.filter((it: any) => it.caseId === cid);
+            if (!caseItems.length) return null;
+            return (
+              <div key={cid} className="stack-sm">
+                <strong style={{ color: 'var(--green-dark)' }}>{caseItems[0].caseTitle}</strong>
+                {caseItems.map((it: any) => (
+                  <div
+                    key={it.id}
+                    className="card stack-sm"
+                    style={{
+                      padding: '0.8rem 1rem',
+                      borderLeft: `4px solid ${it.isCorrect ? '#397B69' : '#D4A052'}`,
+                      background: it.isCorrect ? '#f3faf6' : '#fffaf0',
+                    }}
+                  >
+                    <div className="row-between">
+                      <span style={{ fontWeight: 600 }}>{it.title}</span>
+                      <span className={`badge ${it.isCorrect ? 'badge-green' : 'badge-yellow'}`}>
+                        {it.isCorrect ? '✓ Tepat' : '✗ Perlu Ditinjau'}
+                      </span>
+                    </div>
+                    <div className="text-sm">
+                      Pilihan Anda: <strong>{it.chosen || '-'}</strong>
+                      {!it.isCorrect && (
+                        <>
+                          {' '}· Jawaban Tepat: <strong style={{ color: 'var(--green-dark)' }}>{it.correctAnswer}</strong>
+                        </>
+                      )}
+                    </div>
+                    {it.explanation && <div className="muted text-sm">{it.explanation}</div>}
+                  </div>
+                ))}
+              </div>
+            );
+          })}
+        </div>
+      )}
+
       {exerciseId === 'PROJECT_READINESS_CHECK' && (
         <div className="stack-md">
           <div className="row-between">
@@ -462,6 +508,52 @@ export function AggregateAnalysisView({
         />
       )}
 
+      {exerciseId === 'RESULTS_CHAIN_CLASSIFICATION' && Array.isArray(aggregate.itemStats) && (
+        <div className="stack-md">
+          <div className="row">
+            <span className="badge badge-green">Rata-rata Ketepatan Kelas: {aggregate.averageAccuracyPct}%</span>
+          </div>
+          {(['case_1', 'case_2'] as const).map((cid) => {
+            const rows = aggregate.itemStats.filter((x: any) => x.caseId === cid);
+            if (!rows.length) return null;
+            return (
+              <div key={cid} className="stack-sm">
+                <strong style={{ color: 'var(--green-dark)' }}>{rows[0].caseTitle}</strong>
+                <div className="table-wrap">
+                  <table className="data-table">
+                    <thead>
+                      <tr>
+                        <th>Pernyataan</th>
+                        <th>Jawaban Tepat</th>
+                        <th>Ketepatan Kelas</th>
+                        <th>Pilihan Terbanyak & Penjelasan</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {rows.map((it: any) => (
+                        <tr key={it.id}>
+                          <td style={{ fontWeight: 600 }}>{it.title}</td>
+                          <td>
+                            <span className="badge badge-green">{it.correctAnswer}</span>
+                          </td>
+                          <td>
+                            <strong>{it.correctPct}%</strong> ({it.correctCount}/{aggregate.validCount})
+                          </td>
+                          <td className="text-sm">
+                            <div>Terbanyak: <strong>{it.topChoice || '-'}</strong></div>
+                            <div className="muted">{it.explanation}</div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
       {exerciseId === 'PROJECT_READINESS_CHECK' && (
         <div className="stack-md">
           <div className="row">
@@ -501,29 +593,80 @@ export function AggregateAnalysisView({
       )}
 
       {exerciseId === 'MINIMUM_PROJECT_STANDARD' && Array.isArray(aggregate.entries) && (
-        <div className="table-wrap">
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>Responden (Anonim)</th>
-                <th>Standar Minimum</th>
-                <th>Disesuaikan Skala</th>
-                <th>Perlu Dikembangkan Organisasi</th>
-                <th>Dukungan Unit Lain</th>
-              </tr>
-            </thead>
-            <tbody>
-              {aggregate.entries.map((g: any, idx: number) => (
-                <tr key={idx}>
-                  <td style={{ fontWeight: 700 }}>{g.respondentLabel}</td>
-                  <td>{g.answers?.minimum_standard}</td>
-                  <td>{g.answers?.scalable_instruments}</td>
-                  <td>{g.answers?.org_to_develop}</td>
-                  <td>{g.answers?.unit_support_needed}</td>
-                </tr>
+        <div className="stack-md">
+          {Array.isArray(aggregate.fieldSummaries) && aggregate.fieldSummaries.length > 0 && (
+            <div className="grid-2">
+              {aggregate.fieldSummaries.map((fs: any) => (
+                <div key={fs.id} className="card stack-sm" style={{ padding: '0.85rem 1rem' }}>
+                  <strong className="text-sm" style={{ color: 'var(--green-dark)' }}>{fs.label}</strong>
+                  {fs.topOptions?.length > 0 && (
+                    <HorizontalBarChart
+                      items={fs.topOptions.slice(0, 4).map((o: any) => ({
+                        label: o.label,
+                        value: o.percentage,
+                        subtitle: `${o.count} peserta`,
+                      }))}
+                    />
+                  )}
+                  {fs.others?.length > 0 && (
+                    <div className="text-sm" style={{ marginTop: '0.25rem' }}>
+                      <strong>Usulan Lainnya:</strong> {fs.others.join(' · ')}
+                    </div>
+                  )}
+                </div>
               ))}
-            </tbody>
-          </table>
+            </div>
+          )}
+
+          <div className="table-wrap">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Responden (Anonim)</th>
+                  <th>Standar Minimum</th>
+                  <th>Disesuaikan Skala</th>
+                  <th>Perlu Dikembangkan Organisasi</th>
+                  <th>Dukungan Unit Lain</th>
+                </tr>
+              </thead>
+              <tbody>
+                {aggregate.entries.map((g: any, idx: number) => {
+                  const renderCell = (cell: any) => {
+                    if (!cell) return '-';
+                    if (typeof cell === 'string') return cell;
+                    const sel: string[] = Array.isArray(cell.selected) ? cell.selected : [];
+                    const oth: string = cell.other || '';
+                    return (
+                      <div className="stack-sm" style={{ gap: '0.25rem' }}>
+                        {sel.length > 0 && (
+                          <ul style={{ margin: 0, paddingLeft: '1rem' }} className="text-sm">
+                            {sel.map((s, si) => (
+                              <li key={si}>{s}</li>
+                            ))}
+                          </ul>
+                        )}
+                        {oth && (
+                          <div className="text-sm" style={{ color: 'var(--green-dark)', fontWeight: 600 }}>
+                            + Lainnya: {oth}
+                          </div>
+                        )}
+                        {sel.length === 0 && !oth && '-'}
+                      </div>
+                    );
+                  };
+                  return (
+                    <tr key={idx}>
+                      <td style={{ fontWeight: 700, whiteSpace: 'nowrap' }}>{g.respondentLabel}</td>
+                      <td>{renderCell(g.answers?.minimum_standard)}</td>
+                      <td>{renderCell(g.answers?.scalable_instruments)}</td>
+                      <td>{renderCell(g.answers?.org_to_develop)}</td>
+                      <td>{renderCell(g.answers?.unit_support_needed)}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
 

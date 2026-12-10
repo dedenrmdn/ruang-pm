@@ -1,5 +1,11 @@
 import { APP_CONFIG } from './security';
-import { DECISION_SCENARIOS, ROLE_CLASSIFICATION_SITUATIONS, ROLE_MATRIX_SITUATIONS } from './scenarios';
+import {
+  DECISION_SCENARIOS,
+  RESULTS_CHAIN_OPTIONS,
+  RESULTS_CHAIN_SITUATIONS,
+  ROLE_CLASSIFICATION_SITUATIONS,
+  ROLE_MATRIX_SITUATIONS,
+} from './scenarios';
 import type { DeckSlide, ExerciseControlState, ExerciseDef, MaterialDef, RiskThresholds, SessionDef } from './types';
 
 export const SESSIONS: SessionDef[] = [
@@ -921,9 +927,31 @@ export const EXERCISES: ExerciseDef[] = [
     },
   },
   {
-    exerciseId: 'PROJECT_READINESS_CHECK',
+    exerciseId: 'RESULTS_CHAIN_CLASSIFICATION',
     sessionId: 'SES_02',
     exerciseOrder: 1,
+    exerciseTitle: 'Latihan Rantai Perubahan: Dari Kegiatan Menuju Dampak (2 Kasus)',
+    exerciseType: 'classification',
+    responseScope: 'individual',
+    instructions: 'Tebak posisi setiap pernyataan pada dua kasus proyek nonprofit berikut: apakah termasuk Kegiatan (Activity), Keluaran (Output), Pemanfaatan Keluaran (Use of Output), Hasil (Outcome), atau Dampak (Impact)? Setelah kirim jawaban, Anda langsung melihat mana yang tepat dan pembahasannya.',
+    analysisRuleId: 'RESULTS_CHAIN_RULE',
+    privacyLevel: 'aggregate',
+    isRequired: true,
+    defaultTimerMinutes: 8,
+    configuration: {
+      options: RESULTS_CHAIN_OPTIONS,
+      situations: RESULTS_CHAIN_SITUATIONS,
+      facilitatorDiscussion: [
+        'Titik yang paling sering tertukar adalah antara Keluaran (Output), Pemanfaatan Keluaran (Use of Output), dan Hasil (Outcome).',
+        'Keluaran selesai begitu acara/dokumen jadi; Pemanfaatan Keluaran terjadi saat sasaran mulai memakainya; Hasil adalah perubahan nyata yang muncul setelah pemanfaatan berlangsung.',
+        'Manajer Proyek tidak boleh berhenti mengukur di Kegiatan & Keluaran saja—melainkan memastikan keluaran benar-benar dimanfaatkan menuju Hasil.',
+      ],
+    },
+  },
+  {
+    exerciseId: 'PROJECT_READINESS_CHECK',
+    sessionId: 'SES_02',
+    exerciseOrder: 2,
     exerciseTitle: 'Pemeriksaan Instrumen Proyek',
     exerciseType: 'readiness_checklist',
     responseScope: 'individual',
@@ -954,21 +982,72 @@ export const EXERCISES: ExerciseDef[] = [
   {
     exerciseId: 'MINIMUM_PROJECT_STANDARD',
     sessionId: 'SES_02',
-    exerciseOrder: 2,
+    exerciseOrder: 3,
     exerciseTitle: 'Refleksi Standar Minimum Instrumen Proyek',
     exerciseType: 'text_reflection',
     responseScope: 'individual',
-    instructions: 'Berdasarkan pengalaman Anda mengelola proyek, tuliskan pandangan pribadi mengenai instrumen yang layak menjadi standar minimum dan dukungan unit yang dibutuhkan.',
+    instructions: 'Pilih satu atau lebih opsi yang paling sesuai dengan pengalaman Anda pada tiap pertanyaan berikut. Bila ada gagasan di luar daftar, silakan tambahkan pada kolom "Lainnya".',
     analysisRuleId: 'MINIMUM_STANDARD_RULE',
     privacyLevel: 'aggregate',
     isRequired: true,
-    defaultTimerMinutes: 10,
+    defaultTimerMinutes: 8,
     configuration: {
       fields: [
-        { id: 'minimum_standard', label: 'Instrumen apa yang seharusnya menjadi standar minimum setiap proyek?', required: true },
-        { id: 'scalable_instruments', label: 'Instrumen apa yang dapat disesuaikan dengan skala proyek?', required: true },
-        { id: 'org_to_develop', label: 'Instrumen apa yang perlu dikembangkan oleh organisasi?', required: true },
-        { id: 'unit_support_needed', label: 'Dukungan apa yang dibutuhkan dari unit lain (Keuangan, MEAL, SDM, Operasional)?', required: true },
+        {
+          id: 'minimum_standard',
+          label: 'Instrumen apa yang seharusnya menjadi standar minimum setiap proyek?',
+          required: true,
+          allowOther: true,
+          options: [
+            'Kerangka hasil, indikator & target proyek',
+            'Dokumen kontrak & daftar kewajiban donor',
+            'Rencana kerja & jadwal pelaksanaan',
+            'Anggaran, BVA (realisasi vs anggaran) & proyeksi pengeluaran',
+            'Pembagian peran (RACI) & koordinasi tim rutin',
+            'Daftar risiko & rencana mitigasi dasar',
+            'Jadwal pelaporan & mekanisme umpan balik/safeguarding',
+          ],
+        },
+        {
+          id: 'scalable_instruments',
+          label: 'Instrumen apa yang dapat disesuaikan dengan skala proyek?',
+          required: true,
+          allowOther: true,
+          options: [
+            'Perjanjian & tinjauan kinerja kemitraan (khusus proyek bermitra)',
+            'Survei data dasar (baseline) & evaluasi eksternal',
+            'Prosedur pengadaan bertingkat & audit khusus',
+            'Rencana inklusi, gender & safeguarding rinci',
+            'Sistem pelaporan berlapis lintas kabupaten/wilayah',
+          ],
+        },
+        {
+          id: 'org_to_develop',
+          label: 'Instrumen apa yang perlu dikembangkan oleh organisasi?',
+          required: true,
+          allowOther: true,
+          options: [
+            'Template standar minimum proyek (ringkas untuk proyek kecil & besar)',
+            'Matriks delegasi kewenangan (RACI) lintas unit tertulis',
+            'Template proyeksi pengeluaran (forecast) selaras BVA QUILL',
+            'Panduan pemantauan kesehatan proyek terintegrasi TILIK',
+            'Template daftar risiko & alur eskalasi standar Penabulu',
+            'SOP manajemen kinerja & verifikasi mitra',
+          ],
+        },
+        {
+          id: 'unit_support_needed',
+          label: 'Dukungan apa yang dibutuhkan dari unit lain (Keuangan, MEAL, SDM, Operasional)?',
+          required: true,
+          allowOther: true,
+          options: [
+            'Unit Keuangan: BVA & proyeksi kas tepat waktu dan mudah dibaca',
+            'Unit MEAL & KM: pendampingan indikator, verifikasi mutu & TILIK',
+            'Unit SDM: dukungan rekrutmen, orientasi & beban kerja staf',
+            'Unit Operasional/Pengadaan: alur logistik & pengadaan yang cepat dan jelas',
+            'Manajemen/Pimpinan: kejelasan batas kewenangan & eskalasi keputusan',
+          ],
+        },
       ],
     },
   },

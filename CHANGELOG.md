@@ -1,5 +1,10 @@
 # CHANGELOG.md — Riwayat Perubahan RUANG PM
 
+## v3.2.1 — Latihan Tebak Rantai Perubahan (2 Kasus) & Pilihan Tertutup + Lainnya pada Standar Minimum Proyek
+- **Latihan Baru Sesi 2 (`RESULTS_CHAIN_CLASSIFICATION`)**: Ditempatkan tepat sebelum `Pemeriksaan Instrumen Proyek`. Berisi **2 kasus proyek nonprofit** (5 pernyataan acak per kasus = 10 pernyataan) untuk menebak tahapan `Kegiatan (Activity)`, `Keluaran (Output)`, `Pemanfaatan Keluaran (Use of Output)`, `Hasil (Outcome)`, dan `Dampak (Impact)`.
+- **Umpan Balik Benar/Salah Langsung & Rekap Proyektor**: Setelah mengirim jawaban, peserta langsung melihat skor ketepatan pribadi, tanda `✓ Tepat` / `✗ Perlu Ditinjau`, jawaban tepat, dan penjelasannya; di layar proyektor tampil rata-rata ketepatan kelas dan tabel perbandingan per kasus.
+- **Pertanyaan Tertutup Multi-Pilih + Kolom Lainnya (`MINIMUM_PROJECT_STANDARD`)**: Mengubah 4 isian panjang menjadi daftar opsi terstruktur yang dapat dicentang banyak sekaligus ditambah kolom opsional **Lainnya**; di layar proyektor tetap disajikan dalam **tabel perbandingan lengkap** (pilihan terpilih + isian Lainnya langsung tampil di dalam tabel) serta ringkasan opsi terbanyak.
+
 ## v3.2.0 — Penyempurnaan Alur Fasilitasi Sesi 1–6, Opsi MECE, Slide Terpisah QUILL & TILIK, & Ruang Aman Anonim
 - **Urutan Slide Sesi 1**: Memindahkan latihan `Haruskah Saya Mengerjakan Ini?` (`ex_PM_ROLE_CLASSIFICATION`) tepat setelah Slide 8 (`intro_SES_01`) sebelum materi Sesi 1 agar bersifat induktif.
 - **4 Opsi MECE (`PM_ROLE_CLASSIFICATION`)**: Mengganti 5 opsi lama menjadi 4 batas kewenangan yang saling lepas dan menyeluruh (*MECE*): `Kerjakan sendiri (PM)`, `Delegasikan ke tim (PM awasi mutu)`, `Koordinasikan lintas pihak`, dan `Eskalasi / minta persetujuan`.

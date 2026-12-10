@@ -419,7 +419,7 @@ export function ExerciseForm({
           </div>
         )}
 
-        {/* 3. TEXT REFLECTION */}
+        {/* 3. TEXT REFLECTION (termasuk opsi tertutup multi-pilih + kolom Lainnya) */}
         {exercise.exerciseType === 'text_reflection' && (
           <div className="stack-md">
             {Array.isArray(config.categoryOptions) && (
@@ -442,63 +442,142 @@ export function ExerciseForm({
               </div>
             )}
 
-            {(config.fields || []).map((f: any) => (
-              <div key={f.id} className="field">
-                <label htmlFor={`tf_${f.id}`}>
-                  {f.label} {f.required ? '*' : ''}
-                </label>
-                <textarea
-                  id={`tf_${f.id}`}
-                  className="textarea"
-                  disabled={readOnly}
-                  placeholder={f.placeholder || ''}
-                  value={payload.answers?.[f.id] || ''}
-                  onChange={(e) =>
-                    updatePayload({
-                      ...payload,
-                      answers: { ...(payload.answers || {}), [f.id]: e.target.value },
-                    })
-                  }
-                />
-              </div>
-            ))}
+            {(config.fields || []).map((f: any, fIdx: number) => {
+              if (Array.isArray(f.options) && f.options.length > 0) {
+                const rawVal = payload.answers?.[f.id];
+                const selected: string[] =
+                  rawVal && typeof rawVal === 'object' && Array.isArray(rawVal.selected) ? rawVal.selected : [];
+                const other: string =
+                  rawVal && typeof rawVal === 'object'
+                    ? rawVal.other || ''
+                    : typeof rawVal === 'string'
+                      ? rawVal
+                      : '';
+                const toggleOpt = (opt: string) => {
+                  const nextSel = selected.includes(opt) ? selected.filter((x) => x !== opt) : [...selected, opt];
+                  updatePayload({
+                    ...payload,
+                    answers: { ...(payload.answers || {}), [f.id]: { selected: nextSel, other } },
+                  });
+                };
+                return (
+                  <div key={f.id} className="card stack-sm" style={{ padding: '0.95rem 1.05rem', background: '#fafcfa' }}>
+                    <div style={{ fontWeight: 700, color: 'var(--green-dark)' }}>
+                      {fIdx + 1}. {f.label} {f.required ? '*' : ''}
+                    </div>
+                    <div className="muted text-sm">Pilih satu atau lebih opsi di bawah ini:</div>
+                    <div className="stack-sm">
+                      {f.options.map((opt: string) => {
+                        const active = selected.includes(opt);
+                        return (
+                          <button
+                            key={opt}
+                            type="button"
+                            disabled={readOnly}
+                            onClick={() => toggleOpt(opt)}
+                            className={`btn btn-sm ${active ? 'btn-primary' : 'btn-secondary'}`}
+                            style={{ justifyContent: 'flex-start', textAlign: 'left', height: 'auto', padding: '0.55rem 0.85rem' }}
+                          >
+                            {active ? '☑ ' : '☐ '}
+                            {opt}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    {f.allowOther && (
+                      <div className="field" style={{ marginTop: '0.35rem' }}>
+                        <label htmlFor={`tf_other_${f.id}`} className="text-sm">
+                          Lainnya — tuliskan usulan tambahan bila belum ada di daftar (opsional):
+                        </label>
+                        <input
+                          id={`tf_other_${f.id}`}
+                          className="input"
+                          disabled={readOnly}
+                          placeholder="Tulis opsi lain di sini (opsional)..."
+                          value={other}
+                          onChange={(e) =>
+                            updatePayload({
+                              ...payload,
+                              answers: { ...(payload.answers || {}), [f.id]: { selected, other: e.target.value } },
+                            })
+                          }
+                        />
+                      </div>
+                    )}
+                  </div>
+                );
+              }
+
+              return (
+                <div key={f.id} className="field">
+                  <label htmlFor={`tf_${f.id}`}>
+                    {f.label} {f.required ? '*' : ''}
+                  </label>
+                  <textarea
+                    id={`tf_${f.id}`}
+                    className="textarea"
+                    disabled={readOnly}
+                    placeholder={f.placeholder || ''}
+                    value={typeof payload.answers?.[f.id] === 'string' ? payload.answers[f.id] : ''}
+                    onChange={(e) =>
+                      updatePayload({
+                        ...payload,
+                        answers: { ...(payload.answers || {}), [f.id]: e.target.value },
+                      })
+                    }
+                  />
+                </div>
+              );
+            })}
           </div>
         )}
 
-        {/* 4. CLASSIFICATION (Sesi 1: 12 Situasi) */}
+        {/* 4. CLASSIFICATION (Sesi 1: 12 Situasi MECE & Sesi 2: Rantai Perubahan 2 Kasus) */}
         {exercise.exerciseType === 'classification' && (
           <div className="stack-md">
             {(config.situations || []).map((sit: any, idx: number) => {
+              const prevSit = idx > 0 ? config.situations[idx - 1] : null;
+              const showCaseHeader = sit.caseTitle && (!prevSit || prevSit.caseTitle !== sit.caseTitle);
               const sel = payload.selections?.[sit.id] || '';
               return (
-                <div key={sit.id} className="card stack-sm" style={{ padding: '0.9rem 1rem' }}>
-                  <div style={{ fontWeight: 600 }}>
-                    {idx + 1}. {sit.title}
-                  </div>
-                  <div className="row" style={{ gap: '0.4rem' }}>
-                    {(config.options || []).map((opt: string) => (
-                      <button
-                        key={opt}
-                        type="button"
-                        disabled={readOnly}
-                        onClick={() =>
-                          updatePayload({
-                            ...payload,
-                            selections: { ...(payload.selections || {}), [sit.id]: opt },
-                          })
-                        }
-                        className={`btn btn-sm ${sel === opt ? 'btn-primary' : 'btn-secondary'}`}
-                      >
-                        {opt}
-                      </button>
-                    ))}
-                  </div>
-                  {sit.recommendedApproach && (
-                    <div className="callout callout-info text-sm" style={{ marginTop: '0.35rem' }}>
-                      <strong>Pendekatan disarankan: {sit.recommendedApproach}</strong> — {sit.explanation}
-                      {sit.authorityNote ? ` (${sit.authorityNote})` : ''}
+                <div key={sit.id} className="stack-sm">
+                  {showCaseHeader && (
+                    <div
+                      className="callout callout-info"
+                      style={{ marginTop: idx > 0 ? '0.75rem' : 0, fontWeight: 700, color: 'var(--green-dark)' }}
+                    >
+                      {sit.caseTitle}
                     </div>
                   )}
+                  <div className="card stack-sm" style={{ padding: '0.9rem 1rem' }}>
+                    <div style={{ fontWeight: 600 }}>
+                      {idx + 1}. {sit.title}
+                    </div>
+                    <div className="row" style={{ gap: '0.4rem' }}>
+                      {(config.options || []).map((opt: string) => (
+                        <button
+                          key={opt}
+                          type="button"
+                          disabled={readOnly}
+                          onClick={() =>
+                            updatePayload({
+                              ...payload,
+                              selections: { ...(payload.selections || {}), [sit.id]: opt },
+                            })
+                          }
+                          className={`btn btn-sm ${sel === opt ? 'btn-primary' : 'btn-secondary'}`}
+                        >
+                          {opt}
+                        </button>
+                      ))}
+                    </div>
+                    {sit.recommendedApproach && (
+                      <div className="callout callout-info text-sm" style={{ marginTop: '0.35rem' }}>
+                        <strong>Jawaban / Pendekatan Tepat: {sit.recommendedApproach}</strong> — {sit.explanation}
+                        {sit.authorityNote ? ` (${sit.authorityNote})` : ''}
+                      </div>
+                    )}
+                  </div>
                 </div>
               );
             })}

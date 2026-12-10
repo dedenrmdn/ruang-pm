@@ -31,10 +31,11 @@ test('Struktur 7 sesi berdurasi tepat 144 menit materi + 216 menit praktik = 360
   assert.equal(tot, 360);
 });
 
-test('Seluruh 15 latihan inti terdaftar lengkap di seluruh sesi 0–6', () => {
-  assert.equal(EXERCISES.length, 15);
+test('Seluruh 16 latihan inti terdaftar lengkap di seluruh sesi 0–6 (termasuk Rantai Perubahan 2 Kasus)', () => {
+  assert.equal(EXERCISES.length, 16);
   assert.ok(getExerciseById('TIME_ALLOCATION'));
   assert.ok(getExerciseById('CAPACITY_SELF_ASSESSMENT'));
+  assert.ok(getExerciseById('RESULTS_CHAIN_CLASSIFICATION'));
   assert.ok(getExerciseById('PROJECT_HEALTH_SIMULATOR'));
   assert.ok(getExerciseById('DECISION_SIMULATOR'));
   assert.ok(getExerciseById('RISK_MATRIX'));
@@ -178,6 +179,38 @@ test('Acceptance Test Sesi 0: Peserta A [20,10,10,10,5,0,45] & B [35,25,15,10,5,
   assert.equal(agg.threeCategories.A.mean, 45);
   assert.equal(agg.threeCategories.B.mean, 12.5);
   assert.equal(agg.threeCategories.C.mean, 42.5);
+});
+
+test('Sesi 2: Latihan Rantai Perubahan (2 Kasus) muncul tepat sebelum Pemeriksaan Instrumen & menilai benar/salah dengan tepat', () => {
+  const slides = buildDeckSlides(true);
+  const rcIdx = slides.findIndex((s) => s.slideId === 'ex_RESULTS_CHAIN_CLASSIFICATION');
+  const prIdx = slides.findIndex((s) => s.slideId === 'ex_PROJECT_READINESS_CHECK');
+  assert.ok(rcIdx > 0 && prIdx === rcIdx + 1);
+
+  const ex = getExerciseById('RESULTS_CHAIN_CLASSIFICATION')!;
+  assert.equal(ex.configuration.situations.length, 10);
+
+  const selections: Record<string, string> = {};
+  ex.configuration.situations.forEach((s: any, i: number) => {
+    selections[s.id] =
+      i < 8
+        ? s.recommendedApproach
+        : s.recommendedApproach === 'Kegiatan (Activity)'
+          ? 'Dampak (Impact)'
+          : 'Kegiatan (Activity)';
+  });
+  const ind = computeIndividualAnalysis(ex, { selections });
+  assert.equal(ind.correctCount, 8);
+  assert.equal(ind.totalItems, 10);
+  assert.equal(ind.accuracyPct, 80);
+
+  const agg = computeAggregateAnalysis(
+    ex,
+    [{ response_status: 'submitted', response_json: { selections } }],
+    { forProjector: true, minAggregateResponses: 1 }
+  );
+  assert.equal(agg.validCount, 1);
+  assert.equal(agg.averageAccuracyPct, 80);
 });
 
 test('Acceptance Test Sesi 2: Indikator N/A dikeluarkan dari penyebut skor kelengkapan', () => {

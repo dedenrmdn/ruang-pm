@@ -73,13 +73,31 @@ export function validateExerciseResponse(
     case 'text_reflection': {
       const fields = config.fields || [];
       const answers = payload.answers || {};
-      const clean: Record<string, string> = {};
+      const clean: Record<string, any> = {};
       for (const f of fields) {
-        const val = sanitizeText(answers[f.id] || '', 3000);
-        if (f.required && !val) {
-          throw new AppError('VALIDATION_ERROR', `Isian "${f.label}" wajib dilengkapi.`);
+        if (Array.isArray(f.options) && f.options.length > 0) {
+          const rawEntry = answers[f.id];
+          let selected: string[] = [];
+          let other = '';
+          if (rawEntry && typeof rawEntry === 'object' && !Array.isArray(rawEntry)) {
+            selected = (Array.isArray(rawEntry.selected) ? rawEntry.selected : []).filter((s: string) =>
+              f.options.includes(s)
+            );
+            other = sanitizeText(rawEntry.other || '', 800);
+          } else if (typeof rawEntry === 'string') {
+            other = sanitizeText(rawEntry, 800);
+          }
+          if (f.required && selected.length === 0 && !other) {
+            throw new AppError('VALIDATION_ERROR', `Pilih minimal satu opsi atau isi kolom Lainnya untuk "${f.label}".`);
+          }
+          clean[f.id] = { selected, other };
+        } else {
+          const val = sanitizeText(answers[f.id] || '', 3000);
+          if (f.required && !val) {
+            throw new AppError('VALIDATION_ERROR', `Isian "${f.label}" wajib dilengkapi.`);
+          }
+          clean[f.id] = val;
         }
-        clean[f.id] = val;
       }
       const out: Record<string, any> = { answers: clean };
       if (config.categoryOptions) {

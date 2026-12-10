@@ -4,6 +4,100 @@
  * Seluruh skenario merupakan kasus fiktif pembelajaran.
  */
 
+export const RESULTS_CHAIN_OPTIONS = [
+  'Kegiatan (Activity)',
+  'Keluaran (Output)',
+  'Pemanfaatan Keluaran (Use of Output)',
+  'Hasil (Outcome)',
+  'Dampak (Impact)',
+];
+
+export const RESULTS_CHAIN_SITUATIONS = [
+  // KASUS 1: Proyek Penguatan Usaha Kelompok Perempuan Desa (urutan diacak agar peserta menebak)
+  {
+    id: 'rc_1_1',
+    caseId: 'case_1',
+    caseTitle: 'Kasus 1 — Proyek Penguatan Usaha Kelompok Perempuan Desa',
+    title: 'Pendapatan bersih anggota kelompok usaha meningkat rata-rata 25% dan ketahanan ekonomi rumah tangga menguat dalam 18 bulan.',
+    recommendedApproach: 'Hasil (Outcome)',
+    explanation: 'Ini adalah perubahan nyata pada kondisi ekonomi penerima manfaat setelah keluaran pelatihan dimanfaatkan secara konsisten.',
+  },
+  {
+    id: 'rc_1_2',
+    caseId: 'case_1',
+    caseTitle: 'Kasus 1 — Proyek Penguatan Usaha Kelompok Perempuan Desa',
+    title: 'Menyelenggarakan 6 seri pelatihan pembukuan sederhana dan manajemen kas di 3 kabupaten.',
+    recommendedApproach: 'Kegiatan (Activity)',
+    explanation: 'Aktivitas/pelaksanaan acara yang dilakukan langsung oleh tim proyek atau mitra.',
+  },
+  {
+    id: 'rc_1_3',
+    caseId: 'case_1',
+    caseTitle: 'Kasus 1 — Proyek Penguatan Usaha Kelompok Perempuan Desa',
+    title: 'Angka kemiskinan desa menurun dan kesejahteraan keluarga pedesaan meningkat secara inklusif dalam jangka panjang.',
+    recommendedApproach: 'Dampak (Impact)',
+    explanation: 'Perubahan makro jangka panjang di tingkat masyarakat luas yang dipengaruhi proyek bersama berbagai faktor lain.',
+  },
+  {
+    id: 'rc_1_4',
+    caseId: 'case_1',
+    caseTitle: 'Kasus 1 — Proyek Penguatan Usaha Kelompok Perempuan Desa',
+    title: '120 pengurus kelompok usaha perempuan menyelesaikan pelatihan dan menerima modul pembukuan.',
+    recommendedApproach: 'Keluaran (Output)',
+    explanation: 'Produk/layanan langsung yang dapat langsung dihitung segera setelah kegiatan pelatihan selesai.',
+  },
+  {
+    id: 'rc_1_5',
+    caseId: 'case_1',
+    caseTitle: 'Kasus 1 — Proyek Penguatan Usaha Kelompok Perempuan Desa',
+    title: '85% kelompok usaha mulai menggunakan buku kas harian untuk mencatat pemasukan dan pengeluaran usahanya setiap minggu.',
+    recommendedApproach: 'Pemanfaatan Keluaran (Use of Output)',
+    explanation: 'Jembatan penting antara Output dan Outcome: modul dan keterampilan pelatihan mulai benar-benar dipakai dalam praktik sehari-hari.',
+  },
+
+  // KASUS 2: Proyek Penguatan Tata Kelola OMS & Energi Bersih Lokal (urutan diacak)
+  {
+    id: 'rc_2_1',
+    caseId: 'case_2',
+    caseTitle: 'Kasus 2 — Proyek Penguatan Tata Kelola OMS & Energi Bersih Lokal',
+    title: '15 organisasi masyarakat sipil (OMS) lokal memiliki dokumen SOP pengelolaan keuangan dan manajemen risiko.',
+    recommendedApproach: 'Keluaran (Output)',
+    explanation: 'Produk langsung (dokumen SOP) yang dihasilkan dari rangkaian lokakarya pendampingan.',
+  },
+  {
+    id: 'rc_2_2',
+    caseId: 'case_2',
+    caseTitle: 'Kasus 2 — Proyek Penguatan Tata Kelola OMS & Energi Bersih Lokal',
+    title: 'Masyarakat wilayah pesisir menikmati akses energi berkelanjutan dan kehidupan yang lebih tangguh terhadap krisis iklim dalam jangka panjang.',
+    recommendedApproach: 'Dampak (Impact)',
+    explanation: 'Perubahan jangka panjang berskala lebih luas di tingkat masyarakat dan lingkungan.',
+  },
+  {
+    id: 'rc_2_3',
+    caseId: 'case_2',
+    caseTitle: 'Kasus 2 — Proyek Penguatan Tata Kelola OMS & Energi Bersih Lokal',
+    title: 'OMS lokal secara rutin menggunakan SOP keuangan dalam penyusunan laporan bulanan dan rapat pengambilan keputusan.',
+    recommendedApproach: 'Pemanfaatan Keluaran (Use of Output)',
+    explanation: 'SOP tidak berhenti sebagai dokumen arsip, melainkan benar-benar digunakan dalam operasional organisasi.',
+  },
+  {
+    id: 'rc_2_4',
+    caseId: 'case_2',
+    caseTitle: 'Kasus 2 — Proyek Penguatan Tata Kelola OMS & Energi Bersih Lokal',
+    title: 'Melaksanakan lokakarya penyusunan SOP tata kelola dan sesi pendampingan teknis bulanan bagi 15 OMS lokal.',
+    recommendedApproach: 'Kegiatan (Activity)',
+    explanation: 'Aktivitas pelatihan dan pendampingan yang dijalankan oleh tim proyek.',
+  },
+  {
+    id: 'rc_2_5',
+    caseId: 'case_2',
+    caseTitle: 'Kasus 2 — Proyek Penguatan Tata Kelola OMS & Energi Bersih Lokal',
+    title: 'Akuntabilitas pengelolaan dana OMS meningkat sehingga 10 dari 15 OMS berhasil memperoleh dukungan pendanaan mandiri baru.',
+    recommendedApproach: 'Hasil (Outcome)',
+    explanation: 'Perubahan nyata pada kapasitas dan kemandirian kelembagaan OMS sebagai hasil dari penerapan SOP secara konsisten.',
+  },
+];
+
 export const ROLE_CLASSIFICATION_SITUATIONS = [
   {
     id: 'sit_01',
