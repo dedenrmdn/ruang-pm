@@ -18,6 +18,7 @@ export interface MaterialContent {
   steps?: { title: string; text: string }[];
   table?: { headers: string[]; rows: string[][] };
   callout?: { tone?: 'info' | 'warning' | 'danger'; title?: string; text: string };
+  visual?: 'risk_matrix_example';
 }
 
 export interface FacilitatorNotes {

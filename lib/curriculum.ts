@@ -642,6 +642,7 @@ export const MATERIALS: MaterialDef[] = [
     isRequired: true,
     content: {
       lead: 'Matriks Risiko 5×5 membantu Manajer Proyek memetakan seberapa besar tingkat ancaman sebuah risiko sebelum dan sesudah mitigasi.',
+      visual: 'risk_matrix_example',
       steps: [
         {
           title: 'Sumbu Vertikal (K1–K5) = Kemungkinan',
