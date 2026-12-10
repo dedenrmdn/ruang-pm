@@ -9,7 +9,9 @@ import type { DeckSlide } from '@/lib/types';
 import { AggregateAnalysisView } from './AnalysisView';
 import { ManagementReportView } from './ManagementReportView';
 import { MaterialContentView } from './MaterialContentView';
+import { MATERIALS, SESSIONS } from '@/lib/curriculum';
 import { saveFullReportAsPdf } from '@/lib/pdf-report';
+import { saveMaterialsAsPptPdf } from '@/lib/pdf-slides';
 
 const FAC_STORAGE_KEY = 'ruangpm_facilitator_session_v3';
 
@@ -334,6 +336,15 @@ export function FacilitatorDeck() {
     if (tab === 'groups') loadGroups();
     if (tab === 'ideas') loadIdeas();
   };
+
+  const handleDownloadMaterialsPdf = useCallback(() => {
+    const sessionsWithMaterials = SESSIONS.map((s) => ({
+      ...s,
+      materials: MATERIALS.filter((m) => m.sessionId === s.sessionId).sort((a, b) => a.materialOrder - b.materialOrder),
+    }));
+    saveMaterialsAsPptPdf(sessionsWithMaterials);
+    showToast('Pilih "Simpan sebagai PDF / Save as PDF" pada jendela dialog untuk menyimpan Modul Materi Lengkap (format slide PPT) dan membagikannya ke peserta.');
+  }, [showToast]);
 
   const downloadCsv = async (type: 'summary' | 'responses' | 'groups' | 'ideas') => {
     if (!session?.token || !activeBatch?.batchId) return;
@@ -908,11 +919,19 @@ export function FacilitatorDeck() {
                   className="grid-2"
                   style={{ maxWidth: 820, margin: '0.5rem auto 0', width: '100%', textAlign: 'left' }}
                 >
-                  <div className="card" style={{ background: '#f2f7f4', borderColor: 'var(--green-primary)' }}>
+                  <div className="card stack-sm" style={{ background: '#f2f7f4', borderColor: 'var(--green-primary)' }}>
                     <strong>1. Unduh Modul Materi Lengkap</strong>
-                    <div className="muted text-sm" style={{ marginTop: '0.25rem' }}>
+                    <div className="muted text-sm">
                       Peserta yang telah menyelesaikan seluruh sesi dapat membuka tab <strong>⬇ Unduh Materi</strong> di perangkat masing-masing untuk menyimpan seluruh penjelasan materi.
                     </div>
+                    <button
+                      type="button"
+                      className="btn btn-primary btn-sm no-print"
+                      style={{ alignSelf: 'flex-start', marginTop: '0.2rem' }}
+                      onClick={handleDownloadMaterialsPdf}
+                    >
+                      ⬇ Unduh Modul Materi Lengkap (PDF Slide PPT)
+                    </button>
                   </div>
                   <div className="card" style={{ background: '#fcf8ec', borderColor: 'var(--yellow-reflection)' }}>
                     <strong>2. Simpan Ringkasan &amp; Komitmen 30 Hari</strong>
@@ -1103,6 +1122,9 @@ export function FacilitatorDeck() {
                       </button>
                       <button type="button" className="btn btn-dark btn-sm" onClick={() => downloadCsv('responses')}>
                         ⬇ Unduh CSV Lengkap (Arsip Isian Peserta)
+                      </button>
+                      <button type="button" className="btn btn-secondary btn-sm" onClick={handleDownloadMaterialsPdf}>
+                        ⬇ Unduh Modul Materi Lengkap (PDF untuk Peserta)
                       </button>
                       <button type="button" className="btn btn-secondary btn-sm" onClick={() => downloadCsv('ideas')}>
                         Unduh CSV Gagasan

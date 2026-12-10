@@ -1,5 +1,8 @@
 # CHANGELOG.md — Riwayat Perubahan RUANG PM
 
+## v3.4.1 — Tombol Unduh Modul Materi Lengkap (PDF Slide PPT) di Halaman Fasilitator
+- **Akses Langsung Fasilitator (`components/FacilitatorDeck.tsx`)**: Menambahkan tombol **`⬇ Unduh Modul Materi Lengkap (PDF Slide PPT)`** langsung pada kartu *1. Unduh Modul Materi Lengkap* di Slide Penutup Kelulusan dan di **Panel Internal & Rekap → Laporan & Ekspor**, sehingga fasilitator dapat langsung menyimpan dan membagikan modul materi lengkap ke peserta apabila ada peserta yang mengalami kendala di perangkatnya.
+
 ## v3.4.0 — Laporan Komprehensif Pelatihan Khusus untuk Manajemen (11 Bab Eksekutif + Grafik SVG)
 - **Model Laporan Manajemen (`lib/management-report.ts`)**: Menyusun laporan eksekutif khusus untuk dikirimkan ke manajemen Yayasan Penabulu dengan struktur terkurasi: (1) Peserta Aktif, (2) Total Isian Latihan Terkirim, (3) Gagasan Perbaikan Masuk, lalu langsung masuk ke **11 bab rekap strategis** (tanpa tabel agregat mentah, tanpa daftar nama/kode individu, serta melewati Pemeriksaan Instrumen, Simulator Kesehatan Proyek, & Simulasi Keputusan/Risiko).
 - **Kedalaman Analisis & Visualisasi per Bab (`lib/pdf-report.ts` & `components/ManagementReportView.tsx`)**:
