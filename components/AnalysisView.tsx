@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import {
   DonutChart,
   GroupHealthMatrix,
@@ -8,6 +9,92 @@ import {
   RiskMatrix5x5,
   StackedThreeBar,
 } from './Charts';
+
+function DecisionAggregateNavigator({ scenarioStats }: { scenarioStats: any[] }) {
+  const [idx, setIdx] = useState(0);
+  if (!scenarioStats.length) return null;
+  const sc = scenarioStats[Math.min(idx, scenarioStats.length - 1)];
+
+  return (
+    <div className="stack-md">
+      <div className="row-between">
+        <div className="row" style={{ gap: '0.35rem' }}>
+          {scenarioStats.map((s, i) => (
+            <button
+              key={s.scenarioId}
+              type="button"
+              className={`btn btn-sm ${i === idx ? 'btn-primary' : 'btn-secondary'}`}
+              onClick={() => setIdx(i)}
+            >
+              Kasus {i + 1} ({s.completedCount || 0})
+            </button>
+          ))}
+        </div>
+        <div className="row" style={{ gap: '0.35rem' }}>
+          <button type="button" className="btn btn-secondary btn-sm" disabled={idx <= 0} onClick={() => setIdx((p) => Math.max(0, p - 1))}>
+            ← Kasus Sebelumnya
+          </button>
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            disabled={idx >= scenarioStats.length - 1}
+            onClick={() => setIdx((p) => Math.min(scenarioStats.length - 1, p + 1))}
+          >
+            Kasus Berikutnya →
+          </button>
+        </div>
+      </div>
+
+      <div className="card stack-md" style={{ borderColor: 'var(--green-primary)', background: '#fbfdfb' }}>
+        <div className="row-between">
+          <div>
+            <span className="badge badge-green">
+              Kasus {idx + 1} / {scenarioStats.length} · {sc.category || 'Simulasi Keputusan'}
+            </span>
+            {sc.isSafeguarding && (
+              <span className="badge badge-red" style={{ marginLeft: '0.4rem' }}>
+                Kasus Fiktif Safeguarding (Rahasia)
+              </span>
+            )}
+            <h3 style={{ margin: '0.35rem 0 0' }}>{sc.title}</h3>
+          </div>
+          <span className="badge badge-blue">{sc.completedCount || 0} peserta menjawab</span>
+        </div>
+
+        {(sc.context || sc.initialInfo) && (
+          <div className="callout callout-info stack-sm">
+            <strong>Konteks & Situasi Awal Kasus:</strong>
+            {sc.context && <div className="text-sm">{sc.context}</div>}
+            {sc.initialInfo && <div style={{ fontWeight: 500 }}>{sc.initialInfo}</div>}
+          </div>
+        )}
+
+        <div className="stack-sm">
+          <strong style={{ color: 'var(--green-dark)' }}>
+            Pertanyaan Tahap 1: {sc.stage1Prompt || 'Apa langkah pertama yang diambil Manajer Proyek?'}
+          </strong>
+          {sc.completedCount > 0 ? (
+            <HorizontalBarChart
+              items={(sc.stage1Distribution || []).map((d: any) => ({
+                label: `${d.choiceId}. ${d.label}`,
+                value: d.percentage,
+                subtitle: `${d.count} peserta${d.approachTag ? ` · ${d.approachTag}` : ''}`,
+              }))}
+            />
+          ) : (
+            <div className="muted text-sm">Belum ada peserta yang menyelesaikan kasus ini.</div>
+          )}
+        </div>
+
+        {sc.facilitatorNote && (
+          <div className="callout callout-warning text-sm">
+            <strong>Bahan Diskusi Kelas:</strong> {sc.facilitatorNote}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
 
 export function IndividualAnalysisView({
   exerciseId,
@@ -343,7 +430,7 @@ export function AggregateAnalysisView({
               <tr>
                 <th>Situasi</th>
                 <th>Pilihan Terbanyak Kelas</th>
-                <th>Kerjakan Langsung</th>
+                <th>Kerjakan Sendiri (PM)</th>
                 <th>Pendekatan Disarankan & Catatan</th>
               </tr>
             </thead>
@@ -365,9 +452,9 @@ export function AggregateAnalysisView({
         </div>
       )}
 
-      {exerciseId === 'TWO_WEEK_ABSENCE_REFLECTION' && Array.isArray(aggregate.distribution) && (
+      {exerciseId === 'PM_DEPENDENCY_REFLECTION' && Array.isArray(aggregate.distribution || aggregate.options) && (
         <HorizontalBarChart
-          items={aggregate.distribution.map((d: any) => ({
+          items={(aggregate.distribution || aggregate.options).map((d: any) => ({
             label: d.label,
             value: d.percentage,
             subtitle: `${d.count} peserta`,
@@ -462,23 +549,7 @@ export function AggregateAnalysisView({
       )}
 
       {exerciseId === 'DECISION_SIMULATOR' && Array.isArray(aggregate.scenarioStats) && (
-        <div className="grid-2">
-          {aggregate.scenarioStats.map((sc: any) => (
-            <div key={sc.scenarioId} className="card" style={{ padding: '0.9rem' }}>
-              <strong>{sc.title}</strong>
-              <div className="muted text-sm" style={{ marginBottom: '0.4rem' }}>
-                {sc.completedCount} peserta menyelesaikan skenario ini
-              </div>
-              <HorizontalBarChart
-                items={(sc.stage1Distribution || []).map((d: any) => ({
-                  label: d.label,
-                  value: d.percentage,
-                  subtitle: `${d.count} peserta`,
-                }))}
-              />
-            </div>
-          ))}
-        </div>
+        <DecisionAggregateNavigator scenarioStats={aggregate.scenarioStats} />
       )}
 
       {exerciseId === 'RISK_MATRIX' && (
@@ -548,13 +619,13 @@ export function AggregateAnalysisView({
       {exerciseId === 'ORGANISATIONAL_IDEA_WALL' && aggregate.ideaWall && (
         <div className="stack-md">
           <div className="row">
-            <span className="badge badge-green">{aggregate.ideaWall.totalApproved} Gagasan Disetujui</span>
+            <span className="badge badge-green">Ruang Aman & Anonim · {aggregate.ideaWall.totalApproved} Gagasan Masuk</span>
             <span className="badge badge-blue">{aggregate.ideaWall.voterCount} Pemilih</span>
           </div>
-          {Array.isArray(aggregate.ideaWall.topIdeas) && aggregate.ideaWall.topIdeas.length > 0 && (
+          {Array.isArray(aggregate.ideaWall.approvedIdeas) && aggregate.ideaWall.approvedIdeas.length > 0 && (
             <div className="stack-sm">
-              <strong>Lima Gagasan dengan Suara Terbanyak (Anonim):</strong>
-              {aggregate.ideaWall.topIdeas.map((idea: any, i: number) => (
+              <strong>Dinding Gagasan Anonim (Diurutkan Berdasarkan Suara):</strong>
+              {aggregate.ideaWall.approvedIdeas.map((idea: any, i: number) => (
                 <div key={idea.ideaId} className="card row-between" style={{ padding: '0.75rem 1rem' }}>
                   <div>
                     <span className="badge badge-gray" style={{ marginRight: '0.45rem' }}>

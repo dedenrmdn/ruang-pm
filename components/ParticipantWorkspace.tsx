@@ -41,8 +41,8 @@ export function ParticipantWorkspace() {
   const [authSubmitting, setAuthSubmitting] = useState(false);
   const [authError, setAuthError] = useState('');
 
-  // Tabs & Subviews (Fokus kerja individu — 3 tab utama bersih)
-  const [activeTab, setActiveTab] = useState<'live' | 'catalog' | 'report'>('live');
+  // Tabs & Subviews (Fokus kerja individu — 4 tab bersih)
+  const [activeTab, setActiveTab] = useState<'live' | 'catalog' | 'materials' | 'report'>('live');
   const [revisitExercise, setRevisitExercise] = useState<any>(null);
   const [revisitResponse, setRevisitResponse] = useState<any>(null);
   const [revisitIdeaWall, setRevisitIdeaWall] = useState<any>(null);
@@ -251,6 +251,81 @@ export function ParticipantWorkspace() {
     showToast('Status komitmen 30 hari diperbarui.');
   };
 
+  const downloadMaterialsHtml = () => {
+    const sessions = liveData?.sessions || [];
+    const esc = (s: string) =>
+      String(s || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    const renderContentHtml = (c: any) => {
+      if (!c) return '';
+      let out = '';
+      if (c.lead) out += `<p style="font-weight:600;color:#244C40;font-size:1.05rem;">${esc(c.lead)}</p>`;
+      if (Array.isArray(c.paragraphs)) out += c.paragraphs.map((p: string) => `<p>${esc(p)}</p>`).join('');
+      if (Array.isArray(c.highlights)) out += `<ul>${c.highlights.map((h: string) => `<li>${esc(h)}</li>`).join('')}</ul>`;
+      if (Array.isArray(c.steps)) {
+        out += `<div class="grid">${c.steps
+          .map((st: any) => `<div class="step"><strong>${esc(st.title)}</strong><div>${esc(st.text)}</div></div>`)
+          .join('')}</div>`;
+      }
+      if (c.table) {
+        out += `<table><thead><tr>${c.table.headers.map((h: string) => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${c.table.rows
+          .map((r: string[]) => `<tr>${r.map((cell: string) => `<td>${esc(cell)}</td>`).join('')}</tr>`)
+          .join('')}</tbody></table>`;
+      }
+      if (c.callout) {
+        out += `<div class="callout"><strong>${esc(c.callout.title || '')}</strong><div>${esc(c.callout.text)}</div></div>`;
+      }
+      return out;
+    };
+
+    const bodyHtml = sessions
+      .map(
+        (s: any) => `
+      <section class="session">
+        <h2>Sesi ${s.sessionOrder} — ${esc(s.sessionTitle)} (${s.totalDuration} menit)</h2>
+        <p class="desc">${esc(s.description)}</p>
+        ${(s.materials || [])
+          .map((m: any) => `<div class="mat"><h3>${esc(m.title)}</h3>${renderContentHtml(m.content)}</div>`)
+          .join('')}
+        ${
+          Array.isArray(s.keyTakeaways) && s.keyTakeaways.length
+            ? `<div class="takeaway"><strong>Poin Kunci Sesi ${s.sessionOrder}:</strong><ul>${s.keyTakeaways
+                .map((k: string) => `<li>${esc(k)}</li>`)
+                .join('')}</ul></div>`
+            : ''
+        }
+      </section>`
+      )
+      .join('');
+
+    const html = `<!doctype html><html lang="id"><head><meta charset="utf-8"><title>Materi Pelatihan RUANG PM — Yayasan Penabulu</title>
+<style>
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#25332D;max-width:900px;margin:0 auto;padding:28px;line-height:1.6}
+h1,h2,h3{color:#244C40} .session{border-top:2px solid #397B69;padding-top:18px;margin-top:26px;page-break-inside:avoid}
+.mat{background:#f8faf8;border:1px solid #e1e7e2;border-radius:10px;padding:14px 18px;margin:12px 0}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0} .step{background:#fff;border:1px solid #e1e7e2;border-radius:8px;padding:10px}
+table{width:100%;border-collapse:collapse;margin:10px 0;font-size:0.92rem} th,td{border:1px solid #d5dfd7;padding:8px;text-align:left;vertical-align:top} th{background:#edf4ef;color:#244C40}
+.callout{background:#fcf6e8;border-left:4px solid #D4A052;padding:10px 14px;border-radius:6px;margin-top:10px}
+.takeaway{background:#eef6f1;border-left:4px solid #397B69;padding:10px 14px;border-radius:6px;margin-top:12px}
+@media print{body{padding:10px}}
+</style></head><body>
+<h1>RUANG PM — Modul Materi Pelatihan Manajer Proyek</h1>
+<p><strong>Yayasan Penabulu</strong> · <em>Dari Menjalankan Kegiatan Menuju Mengelola Proyek.</em></p>
+${bodyHtml}
+</body></html>`;
+
+    const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'Materi_RUANG_PM_Yayasan_Penabulu.html';
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast('File materi berhasil diunduh (dapat dibuka offline atau dicetak menjadi PDF).');
+  };
+
   if (loading) {
     return (
       <div className="container-narrow" style={{ paddingTop: '3rem', textAlign: 'center' }}>
@@ -445,7 +520,14 @@ export function ParticipantWorkspace() {
               setRevisitExercise(null);
             }}
           >
-            Semua Latihan & Materi
+            Semua Latihan
+          </button>
+          <button
+            type="button"
+            className={`tab-btn ${activeTab === 'materials' ? 'active' : ''}`}
+            onClick={() => setActiveTab('materials')}
+          >
+            Unduh Materi
           </button>
           <button
             type="button"
@@ -503,8 +585,11 @@ export function ParticipantWorkspace() {
                       Formulir latihan individu akan muncul otomatis di halaman ini seketika saat fasilitator membuka pengisian latihan. Anda tidak perlu me-refresh halaman.
                     </p>
                     <div className="row" style={{ justifyContent: 'center', marginTop: '0.5rem' }}>
+                      <button type="button" className="btn btn-secondary btn-sm" onClick={() => setActiveTab('materials')}>
+                        Baca & Unduh Materi
+                      </button>
                       <button type="button" className="btn btn-secondary btn-sm" onClick={() => setActiveTab('catalog')}>
-                        Buka Materi & Latihan Sebelumnya
+                        Lihat Daftar Latihan
                       </button>
                     </div>
                   </div>
@@ -590,19 +675,72 @@ export function ParticipantWorkspace() {
           </div>
         )}
 
-        {/* TAB 3: KOMITMEN 30 HARI & RINGKASAN PEMBELAJARAN PRIBADI */}
+        {/* TAB 3: UNDUH MATERI (PENJELASAN NON-EXERCISE DARI PROYEKTOR) */}
+        {activeTab === 'materials' && (
+          <div className="stack-lg">
+            <div className="card row-between no-print" style={{ background: '#f2f7f4', borderColor: 'var(--green-primary)' }}>
+              <div>
+                <h2 style={{ margin: 0 }}>Modul Materi Pelatihan RUANG PM</h2>
+                <p className="muted text-sm" style={{ margin: '0.2rem 0 0' }}>
+                  Kumpulan lengkap seluruh penjelasan materi dari layar proyektor (non-latihan), termasuk QUILL, TILIK, Matriks Risiko 5×5, dan RACI.
+                </p>
+              </div>
+              <div className="row" style={{ gap: '0.5rem' }}>
+                <button type="button" className="btn btn-primary btn-sm" onClick={downloadMaterialsHtml}>
+                  ⬇ Unduh File Materi
+                </button>
+                <button type="button" className="btn btn-secondary btn-sm" onClick={() => window.print()}>
+                  🖨 Cetak / Simpan PDF
+                </button>
+              </div>
+            </div>
+
+            {(liveData?.sessions || []).map((s: any) => (
+              <div key={s.sessionId} className="card stack-md">
+                <div className="row-between">
+                  <div>
+                    <span className="badge badge-green">Sesi {s.sessionOrder}</span>{' '}
+                    <strong style={{ fontSize: '1.12rem', color: 'var(--green-dark)' }}>{s.sessionTitle}</strong>
+                  </div>
+                  <span className="muted text-sm">{s.totalDuration} menit</span>
+                </div>
+                <p className="muted text-sm" style={{ margin: 0 }}>{s.description}</p>
+
+                {(s.materials || []).map((m: any) => (
+                  <div key={m.materialId} className="card" style={{ background: '#fbfdfb' }}>
+                    <h3 style={{ marginBottom: '0.55rem' }}>{m.title}</h3>
+                    <MaterialContentView content={m.content} />
+                  </div>
+                ))}
+
+                {Array.isArray(s.keyTakeaways) && s.keyTakeaways.length > 0 && (
+                  <div className="callout text-sm">
+                    <strong>Poin Kunci Sesi {s.sessionOrder}:</strong>
+                    <ul style={{ margin: '0.35rem 0 0', paddingLeft: '1.2rem' }}>
+                      {s.keyTakeaways.map((k: string, idx: number) => (
+                        <li key={idx}>{k}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* TAB 4: KOMITMEN 30 HARI & RINGKASAN PEMBELAJARAN PRIBADI */}
         {activeTab === 'report' && (
           <div className="stack-lg">
             <div className="card stack-md no-print">
               <div className="row-between">
                 <div>
-                  <h2 style={{ margin: 0 }}>Tindak Lanjut Komitmen 30 Hari</h2>
+                  <h2 style={{ margin: 0 }}>Rencana Apa yang Akan Saya Ubah (Komitmen 30 Hari)</h2>
                   <p className="muted text-sm" style={{ margin: 0 }}>
                     Perbarui status pelaksanaan komitmen Anda kapan saja setelah pelatihan selesai.
                   </p>
                 </div>
                 <button type="button" className="btn btn-primary" onClick={() => window.print()}>
-                  Cetak / Simpan PDF
+                  Cetak / Simpan PDF Ringkasan
                 </button>
               </div>
 
@@ -644,28 +782,70 @@ export function ParticipantWorkspace() {
             </div>
 
             {loadingSub ? (
-              <div className="card muted">Memuat ringkasan pembelajaran pribadi...</div>
+              <div className="card muted">Memuat ringkasan grafik pribadi...</div>
             ) : reportData ? (
               <div className="card stack-md">
                 <div className="row-between">
                   <div>
-                    <span className="badge badge-green">RINGKASAN PEMBELAJARAN PRIBADI — RUANG PM</span>
+                    <span className="badge badge-green">RINGKASAN ANALISIS PRIBADI & RENCANA PERUBAHAN — RUANG PM</span>
                     <h2 style={{ marginTop: '0.35rem' }}>{reportData.batch?.batchName}</h2>
                     <div className="muted text-sm">
-                      Peserta: <strong>{reportData.participant?.participantCode}</strong> ({reportData.participant?.displayName})
-                      {reportData.participant?.groupName ? ` · ${reportData.participant.groupName}` : ''} · Dicetak: {reportData.generatedAt}
+                      Peserta: <strong>{reportData.participant?.participantCode}</strong> ({reportData.participant?.displayName}) · Dicetak: {reportData.generatedAt}
                     </div>
                   </div>
                 </div>
 
-                {(reportData.exercises || [])
-                  .filter((e: any) => e.completed && e.record?.analysis)
-                  .map((e: any) => (
+                {/* Hanya tampilkan hasil analisis pribadi yang memiliki visualisasi grafik */}
+                {(() => {
+                  const CHART_EXERCISES = ['TIME_ALLOCATION', 'CAPACITY_SELF_ASSESSMENT', 'PROJECT_READINESS_CHECK', 'RISK_MATRIX'];
+                  const chartItems = (reportData.exercises || []).filter(
+                    (e: any) => CHART_EXERCISES.includes(e.exerciseId) && e.completed && e.record?.analysis
+                  );
+                  if (chartItems.length === 0) {
+                    return (
+                      <div className="callout callout-info text-sm">
+                        Belum ada hasil analisis grafik yang tersimpan. Grafik pribadi akan muncul otomatis setelah Anda mengisi Alokasi Waktu, Peta Kapasitas, Pemeriksaan Instrumen, atau Peta Risiko 5×5.
+                      </div>
+                    );
+                  }
+                  return chartItems.map((e: any) => (
                     <div key={e.exerciseId} className="stack-sm">
                       <h3>{e.exerciseTitle}</h3>
                       <IndividualAnalysisView exerciseId={e.exerciseId} analysis={e.record.analysis} />
                     </div>
-                  ))}
+                  ));
+                })()}
+
+                {/* Rencana Apa yang Akan Saya Ubah (Sesi 6) ikut tampil rapi pada ringkasan cetak/PDF */}
+                {commitments.length > 0 && (
+                  <div className="stack-sm" style={{ marginTop: '0.5rem' }}>
+                    <h3>Rencana Apa yang Akan Saya Ubah (Komitmen 30 Hari)</h3>
+                    <div className="table-wrap">
+                      <table className="data-table">
+                        <thead>
+                          <tr>
+                            <th>Kategori</th>
+                            <th>Rencana Tindakan</th>
+                            <th>Tenggat</th>
+                            <th>Indikator Keberhasilan</th>
+                            <th>Status</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {commitments.map((c) => (
+                            <tr key={c.commitment_id}>
+                              <td><strong>{c.commitment_type}</strong></td>
+                              <td>{c.action_description}</td>
+                              <td>{c.deadline || '-'}</td>
+                              <td>{c.success_indicator || '-'}</td>
+                              <td>{c.implementation_status}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                )}
               </div>
             ) : null}
           </div>

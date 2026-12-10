@@ -50,14 +50,14 @@ export async function POST(req: Request) {
       participant_id: auth.participantId!,
       category,
       idea_text: ideaText,
-      moderation_status: 'pending',
+      moderation_status: 'approved',
     });
 
     if (error) throw new AppError('DB_ERROR', 'Gagal mengirim gagasan.', 500);
 
     await bumpBatchLiveRev(auth.batchId!);
     const updated = await getIdeaResultsForBatch(auth.batchId!, auth.participantId!, false);
-    return okResponse(updated, 'Gagasan Anda terkirim dan menunggu moderasi fasilitator sebelum tampil di layar bersama.');
+    return okResponse(updated, 'Gagasan Anda langsung tampil secara anonim di dinding bersama (ruang aman).');
   });
 }
 

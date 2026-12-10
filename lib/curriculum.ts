@@ -524,40 +524,67 @@ export const MATERIALS: MaterialDef[] = [
     materialId: 'MAT_S3_03',
     sessionId: 'SES_03',
     materialOrder: 3,
-    title: 'Dua Platform Pendukung PM Penabulu: QUILL & TILIK',
+    title: 'Mengenal Platform QUILL: Memantau Serapan Anggaran (BVA)',
+    contentType: 'concept',
+    isRequired: true,
+    content: {
+      lead: 'QUILL membantu Manajer Proyek memantau posisi serapan anggaran melalui BVA (Budget vs Actual) secara cepat dan terukur.',
+      steps: [
+        {
+          title: 'Fokus Utama QUILL: Serapan BVA',
+          text: 'Menampilkan perbandingan pagu anggaran (Budget) versus realisasi pengeluaran (Actual) serta sisa dana per pos dan periode.',
+        },
+        {
+          title: 'Pertanyaan Kunci yang Dijawab QUILL',
+          text: '“Pos anggaran mana yang serapannya terlalu cepat (over-spending), mana yang terlalu lambat (under-spending), dan berapa sisa dana tersedia saat ini?”',
+        },
+        {
+          title: 'Manfaat bagi Manajer Proyek',
+          text: 'PM tidak perlu menunggu akhir triwulan atau akhir proyek untuk menyadari kebocoran/penumpukan serapan, sehingga bisa segera berkoordinasi dengan Unit Keuangan.',
+        },
+        {
+          title: 'Batas Cakupan QUILL',
+          text: 'QUILL berfokus pada sisi serapan BVA anggaran. Untuk membaca apakah serapan tersebut sebanding dengan capaian keluaran dan hasil program, PM melanjutkannya di TILIK.',
+        },
+      ],
+      callout: {
+        tone: 'info',
+        title: 'Demo Langsung oleh Fasilitator (Live Walkthrough QUILL)',
+        text: 'Pada bagian ini, fasilitator akan membuka aplikasi web QUILL secara langsung di layar proyektor untuk memperlihatkan tampilan BVA, cara membaca persentase serapan per pos anggaran, dan mengenali sinyal deviasi belanja.',
+      },
+    },
+  },
+  {
+    materialId: 'MAT_S3_04',
+    sessionId: 'SES_03',
+    materialOrder: 4,
+    title: 'Mengenal Platform TILIK: Capaian Keluaran & Hasil, Tracking Budget, dan Analisis',
     contentType: 'comparison',
     isRequired: true,
     content: {
-      lead: 'QUILL membantu tim mengeksekusi, mencatat, dan mendokumentasikan pekerjaan sehari-hari; TILIK membantu Manajer Proyek membaca kesehatan proyek secara utuh untuk mengambil keputusan.',
-      table: {
-        headers: ['Aspek', 'QUILL (Ruang Kerja & Pelaporan Operasional)', 'TILIK (Dashboard Kesehatan & Pemantauan Proyek)'],
-        rows: [
-          [
-            'Fokus Utama',
-            'Membantu PM dan tim proyek merencanakan aktivitas harian, mencatat progres kegiatan, mengelola catatan lapangan, serta menyusun dokumentasi/laporan secara rapi dan kolaboratif.',
-            'Membantu PM dan manajemen memantau kesehatan proyek secara menyeluruh: capaian keluaran & hasil, serapan anggaran vs rencana periode berjalan, serta sinyal peringatan dini.',
-          ],
-          [
-            'Pertanyaan Kunci yang Dijawab',
-            '“Apa yang sedang dikerjakan tim minggu ini, bukti dokumennya di mana, dan bagian laporan mana yang perlu dilengkapi?”',
-            '“Apakah proyek saya berada di jalur yang sehat, di mana deviasi terbesarnya, dan keputusan korektif apa yang harus segera diambil?”',
-          ],
-          [
-            'Ritme Penggunaan PM',
-            'Harian / mingguan bersama tim proyek & mitra untuk memastikan pelaksanaan terdokumentasi dan tidak bergantung pada ingatan satu orang.',
-            'Berkala (bulanan / triwulanan / menjelang tinjauan donor) untuk analisis lintas dimensi (program, keuangan, waktu, kemitraan, dan risiko).',
-          ],
-          [
-            'Manfaat Langsung bagi PM',
-            'Mengurangi beban administrasi berulang, mempermudah delegasi, dan menjaga jejak dokumentasi proyek siap audit.',
-            'Mengubah angka mentah menjadi informasi analisis yang mudah dibaca, sehingga PM dapat bertindak lebih cepat sebelum masalah membesar.',
-          ],
-        ],
-      },
+      lead: 'TILIK membantu Manajer Proyek melihat kesehatan proyek secara utuh — menggabungkan capaian keluaran & hasil, tracking budget, serta analisis proyek dalam satu dashboard.',
+      steps: [
+        {
+          title: '1. Capaian Keluaran (Output) & Hasil (Outcome)',
+          text: 'Menampilkan sejauh mana kegiatan benar-benar menghasilkan keluaran dan perubahan (hasil) sesuai target periode berjalan, bukan sekadar jumlah acara terlaksana.',
+        },
+        {
+          title: '2. Tracking Budget Terhubung Program',
+          text: 'Memantau perkembangan anggaran secara berdampingan dengan progres program agar PM langsung melihat apakah dana yang terpakai sebanding dengan capaian di lapangan.',
+        },
+        {
+          title: '3. Analisis Kesehatan & Sinyal Dini',
+          text: 'Menyajikan ringkasan analisis lintas dimensi proyek untuk membantu PM mendeteksi deviasi lebih awal dan menentukan prioritas tindakan korektif.',
+        },
+        {
+          title: '4. Perbandingan Ringkas QUILL vs TILIK',
+          text: 'QUILL → fokus memantau serapan anggaran (BVA). TILIK → melihat capaian keluaran & hasil, tracking budget, sekaligus analisis kesehatan proyek secara menyeluruh.',
+        },
+      ],
       callout: {
-        tone: 'info',
-        title: 'Sinergi QUILL + TILIK = Kendali Proyek Lebih Kuat',
-        text: 'QUILL dan TILIK bukan pekerjaan tambahan yang terpisah: catatan dan laporan yang disiplin di QUILL menjadi bahan bukti yang memperkaya pembacaan kesehatan proyek di TILIK. Namun alat digital tidak menggantikan pertimbangan Manajer Proyek—keputusan korektif tetap berada di tangan PM sesuai kewenangan organisasi.',
+        tone: 'warning',
+        title: 'Demo Langsung oleh Fasilitator (Live Walkthrough TILIK)',
+        text: 'Pada bagian ini, fasilitator akan membuka aplikasi web TILIK secara langsung di layar proyektor untuk memperlihatkan tampilan capaian keluaran & hasil, tracking budget, dan cara memanfaatkan analisisnya untuk mengambil keputusan proyek.',
       },
     },
   },
@@ -597,6 +624,48 @@ export const MATERIALS: MaterialDef[] = [
         tone: 'danger',
         title: 'Prinsip Wajib Risiko Berat & Safeguarding',
         text: 'Risiko keselamatan, safeguarding, dugaan fraud, atau risiko berat lainnya WAJIB mengikuti mekanisme pelaporan dan eskalasi resmi organisasi terlepas dari skor matriks risiko. Utamakan keselamatan dan kerahasiaan; PM tidak melakukan investigasi sendiri di luar mandat.',
+      },
+    },
+  },
+  {
+    materialId: 'MAT_S4_03',
+    sessionId: 'SES_04',
+    materialOrder: 3,
+    title: 'Cara Membaca & Menggunakan Matriks Risiko 5×5',
+    contentType: 'framework',
+    isRequired: true,
+    content: {
+      lead: 'Matriks Risiko 5×5 membantu Manajer Proyek memetakan seberapa besar tingkat ancaman sebuah risiko sebelum dan sesudah mitigasi.',
+      steps: [
+        {
+          title: 'Sumbu Vertikal (K1–K5) = Kemungkinan',
+          text: 'Seberapa besar peluang risiko tersebut terjadi: K1 Sangat rendah · K2 Rendah · K3 Sedang · K4 Tinggi · K5 Sangat tinggi.',
+        },
+        {
+          title: 'Sumbu Horizontal (D1–D5) = Dampak',
+          text: 'Seberapa besar kerugian/gangguan jika risiko terjadi: D1 Sangat rendah · D2 Rendah · D3 Sedang · D4 Tinggi · D5 Sangat tinggi.',
+        },
+        {
+          title: 'Rumus Skor = Kemungkinan (K) × Dampak (D)',
+          text: 'Contoh: Kemungkinan Tinggi (K4) × Dampak Tinggi (D4) = Skor 16 (Zona Tinggi). Setelah mitigasi menjadi K2 × D4 = Skor 8 (turun 8 poin ke Zona Sedang).',
+        },
+        {
+          title: 'Membaca Posisi Titik (● Awal → ★ Setelah Mitigasi)',
+          text: 'Titik ● menunjukkan posisi risiko sebelum mitigasi; tanda ★ menunjukkan posisi risiko setelah mitigasi diterapkan. Mitigasi yang baik menggeser titik ke kiri atau ke bawah.',
+        },
+      ],
+      table: {
+        headers: ['Rentang Skor (K × D)', 'Zona Simulasi', 'Makna & Respons PM'],
+        rows: [
+          ['1 – 4', 'Rendah (Hijau)', 'Risiko terkendali; cukup dipantau berkala dalam tinjauan proyek rutin.'],
+          ['5 – 14', 'Sedang (Kuning)', 'Perlu rencana mitigasi konkret, penanggung jawab jelas, dan pemantauan sinyal peringatan dini.'],
+          ['15 – 25', 'Tinggi (Merah)', 'Prioritas mitigasi segera, rencana cadangan aktif, serta komunikasi/eskalasi ke manajemen sesuai kewenangan.'],
+        ],
+      },
+      callout: {
+        tone: 'warning',
+        title: 'Catatan Ambang Simulasi & Pengecualian Wajib',
+        text: 'Rentang 1–4 / 5–14 / 15–25 adalah ambang pembelajaran (bukan kebijakan risiko resmi Penabulu). Risiko keselamatan, safeguarding, atau dugaan fraud tetap wajib mengikuti eskalasi resmi terlepas dari skor matriks.',
       },
     },
   },
@@ -813,13 +882,18 @@ export const EXERCISES: ExerciseDef[] = [
     exerciseTitle: 'Haruskah Saya Mengerjakan Ini?',
     exerciseType: 'classification',
     responseScope: 'individual',
-    instructions: 'Untuk setiap situasi di bawah ini, pilih pendekatan yang menurut Anda paling tepat bagi seorang Manajer Proyek. Pembahasan akan tampil setelah pengisian ditutup fasilitator.',
+    instructions: 'Untuk setiap situasi di bawah ini, pilih 1 dari 4 batas tindakan yang paling tepat bagi Manajer Proyek (MECE — tidak tumpang tindih): (1) Kerjakan sendiri, (2) Delegasikan ke tim sambil awasi mutu, (3) Koordinasikan lintas pihak, atau (4) Eskalasi / minta persetujuan pimpinan & donor.',
     analysisRuleId: 'ROLE_CLASSIFICATION_RULE',
     privacyLevel: 'aggregate',
     isRequired: true,
     defaultTimerMinutes: 10,
     configuration: {
-      options: ['Kerjakan langsung', 'Delegasikan', 'Awasi', 'Putuskan', 'Koordinasikan'],
+      options: [
+        'Kerjakan sendiri (PM)',
+        'Delegasikan ke tim (PM awasi mutu)',
+        'Koordinasikan lintas pihak',
+        'Eskalasi / minta persetujuan',
+      ],
       situations: ROLE_CLASSIFICATION_SITUATIONS,
     },
   },
@@ -938,6 +1012,18 @@ export const EXERCISES: ExerciseDef[] = [
           actualPct: 72,
         },
         tabs: {
+          overviewNarrative:
+            'Bayangkan Anda memimpin “Proyek Penguatan Ekonomi dan Ketahanan Masyarakat” berdurasi 24 bulan dengan anggaran total Rp4 miliar, dijalankan bersama 8 staf proyek dan 4 organisasi mitra di 3 kabupaten. Saat ini proyek tepat berada di tengah jalan (bulan ke-12 / 50% waktu berlalu). Baca setiap tab di bawah ini seperti membaca laporan nyata proyek Anda.',
+          programNarrative:
+            'Di lapangan, tim terlihat sangat sibuk: 80% kegiatan sudah terlaksana (melampaui target bulan ke-12 sebesar 65%) karena tim menggelar beberapa kegiatan tambahan untuk mengejar target. Namun saat kita melihat hasilnya, baru 45% keluaran yang tercapai (padahal targetnya 60%), pencapaian hasil baru 20% (target 30%), dan warga yang terjangkau baru 35% (target 50%). Artinya, banyak acara berlangsung, tetapi perubahan yang ditargetkan masih tertinggal cukup jauh.',
+          financialNarrative:
+            'Dari total anggaran Rp4 miliar, rencana pengeluaran hingga bulan ke-12 seharusnya Rp2,2 miliar (55%). Kenyataannya, uang yang sudah terpakai mencapai Rp2,88 miliar (72%) — artinya kita sudah belanja Rp680 juta lebih banyak (+17 poin %) dari rencana awal. Sisa dana tinggal Rp1,12 miliar untuk menopang 12 bulan ke depan sekaligus mengejar 55% keluaran yang belum tercapai, sementara proyeksi biaya tersisa belum dibuat.',
+          teamNarrative:
+            'Proyek ini didukung 8 staf di 3 kabupaten, tetapi satu staf kunci pendamping usaha baru saja mengundurkan diri bulan lalu dan penggantinya belum ada. Karena tim juga menambah berbagai kegiatan untuk mengejar target, jam kerja staf tersisa semakin padat dan rawan kelelahan.',
+          partnershipNarrative:
+            'Dari 4 organisasi mitra pelaksana lokal, 2 mitra terlambat menyampaikan laporan kegiatan maupun laporan keuangan pada periode terakhir. Sampai hari ini, tim proyek belum sempat melakukan verifikasi langsung ke lapangan untuk mencari tahu apa yang sebenarnya terjadi pada kedua mitra tersebut.',
+          riskNarrative:
+            'Warga di dua kecamatan mulai mengeluhkan jadwal kegiatan yang sering bentrok dengan waktu kerja mereka. Selain itu, kualitas beberapa keluaran belum diverifikasi oleh tim MEAL, sementara donor sudah menjadwalkan kunjungan monitoring lapangan dalam 2 bulan lagi.',
           program: [
             'Pelaksanaan kegiatan mencapai 80% (target 65%), karena tim menggelar sejumlah kegiatan tambahan untuk mengejar target.',
             'Pencapaian keluaran baru 45% (target 60%) dan pencapaian hasil baru 20% (target 30%).',
@@ -1110,7 +1196,7 @@ export const EXERCISES: ExerciseDef[] = [
     exerciseTitle: 'Dinding Gagasan Perbaikan Organisasi',
     exerciseType: 'idea_wall',
     responseScope: 'individual',
-    instructions: 'Apa yang perlu Penabulu perbaiki agar Manajer Proyek dapat menjalankan fungsi manajerial secara lebih efektif? Gagasan ditampilkan anonim setelah disetujui fasilitator. Saat pemilihan dibuka, pilih maksimal 3 gagasan.',
+    instructions: 'Ruang Aman & Anonim: Apa yang perlu Penabulu perbaiki agar Manajer Proyek dapat menjalankan fungsi manajerial secara lebih efektif? Gagasan Anda langsung tampil secara anonim (tanpa nama). Saat pemilihan dibuka, pilih maksimal 3 gagasan prioritas.',
     analysisRuleId: 'IDEA_WALL_RULE',
     privacyLevel: 'moderated_public',
     isRequired: true,
@@ -1311,16 +1397,7 @@ export function buildDeckSlides(includeFacilitatorNotes = true): DeckSlide[] {
       }
     };
 
-    if (s.sessionId === 'SES_00') {
-      pushMaterials();
-      pushIntro();
-    } else {
-      pushIntro();
-      pushMaterials();
-    }
-
-    const sessExs = EXERCISES.filter((e) => e.sessionId === s.sessionId).sort((a, b) => a.exerciseOrder - b.exerciseOrder);
-    for (const ex of sessExs) {
+    const pushExercise = (ex: ExerciseDef) => {
       slides.push({
         slideId: `ex_${ex.exerciseId}`,
         slideIndex: slides.length,
@@ -1340,6 +1417,25 @@ export function buildDeckSlides(includeFacilitatorNotes = true): DeckSlide[] {
         isIdeaWall: ex.exerciseId === 'ORGANISATIONAL_IDEA_WALL',
         facilitatorNotes: fNotes,
       });
+    };
+
+    const sessExs = EXERCISES.filter((e) => e.sessionId === s.sessionId).sort((a, b) => a.exerciseOrder - b.exerciseOrder);
+
+    if (s.sessionId === 'SES_00') {
+      pushMaterials();
+      pushIntro();
+      for (const ex of sessExs) pushExercise(ex);
+    } else if (s.sessionId === 'SES_01') {
+      // Sesi 1 induktif: Slide 8 Intro Sesi 1 -> langsung Latihan "Haruskah Saya Mengerjakan Ini?" -> Materi -> Refleksi 2 Minggu
+      pushIntro();
+      const firstEx = sessExs.find((e) => e.exerciseId === 'PM_ROLE_CLASSIFICATION');
+      if (firstEx) pushExercise(firstEx);
+      pushMaterials();
+      for (const ex of sessExs.filter((e) => e.exerciseId !== 'PM_ROLE_CLASSIFICATION')) pushExercise(ex);
+    } else {
+      pushIntro();
+      pushMaterials();
+      for (const ex of sessExs) pushExercise(ex);
     }
 
     slides.push({

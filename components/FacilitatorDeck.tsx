@@ -575,6 +575,21 @@ export function FacilitatorDeck() {
                     </ul>
                   </div>
                 )}
+
+                {currentSlide.sessionId === 'SES_06' && (
+                  <div className="callout callout-info row-between no-print">
+                    <span className="text-sm">
+                      <strong>Formulir Sesi 6 (Evaluasi Pembelajaran & Komitmen Perbaikan 30 Hari)</strong> tersedia langsung pada slide berikutnya — tekan → atau klik tombol di kanan.
+                    </span>
+                    <button
+                      type="button"
+                      className="btn btn-primary btn-sm"
+                      onClick={() => goToSlide('ex_TRAINING_EVALUATION')}
+                    >
+                      Buka Form Evaluasi & Komitmen →
+                    </button>
+                  </div>
+                )}
               </div>
             )}
 
@@ -797,10 +812,10 @@ export function FacilitatorDeck() {
                         </button>
                         <button
                           type="button"
-                          className="btn btn-warning btn-sm"
+                          className="btn btn-secondary btn-sm"
                           onClick={() => openInternal('ideas')}
                         >
-                          Moderasi Gagasan ({summary.pendingIdeasCount})
+                          Gabung Gagasan Serupa
                         </button>
                       </>
                     )}

@@ -622,26 +622,38 @@ export function ExerciseForm({
               </div>
 
               {caseTab === 'umum' && (
-                <div className="grid-3 text-sm">
-                  <div>
-                    <div className="muted">Anggaran Total</div>
-                    <strong>{formatRupiah(config.caseData.overview.totalBudget)}</strong>
-                  </div>
-                  <div>
-                    <div className="muted">Mitra & Wilayah</div>
-                    <strong>
-                      {config.caseData.overview.partnersCount} · {config.caseData.overview.interventionAreas}
-                    </strong>
-                  </div>
-                  <div>
-                    <div className="muted">Jumlah Staf Proyek</div>
-                    <strong>{config.caseData.overview.staffCount}</strong>
+                <div className="stack-md">
+                  {config.caseData.tabs?.overviewNarrative && (
+                    <div className="callout callout-info text-sm">
+                      <strong>Gambaran Cerita Proyek:</strong> {config.caseData.tabs.overviewNarrative}
+                    </div>
+                  )}
+                  <div className="grid-3 text-sm">
+                    <div>
+                      <div className="muted">Anggaran Total</div>
+                      <strong>{formatRupiah(config.caseData.overview.totalBudget)}</strong>
+                    </div>
+                    <div>
+                      <div className="muted">Mitra & Wilayah</div>
+                      <strong>
+                        {config.caseData.overview.partnersCount} · {config.caseData.overview.interventionAreas}
+                      </strong>
+                    </div>
+                    <div>
+                      <div className="muted">Jumlah Staf Proyek</div>
+                      <strong>{config.caseData.overview.staffCount}</strong>
+                    </div>
                   </div>
                 </div>
               )}
 
               {caseTab === 'program' && (
                 <div className="stack-md">
+                  {config.caseData.tabs?.programNarrative && (
+                    <div className="callout callout-info text-sm">
+                      <strong>Ringkasan Narasi Program (Mudah Dibaca):</strong> {config.caseData.tabs.programNarrative}
+                    </div>
+                  )}
                   <GroupedTargetActualChart
                     items={(config.caseData.performanceMetrics || []).map((m: any) => ({
                       aspect: m.label,
@@ -658,7 +670,12 @@ export function ExerciseForm({
               )}
 
               {caseTab === 'keuangan' && config.caseData.financial && (
-                <div className="stack-sm">
+                <div className="stack-md">
+                  {config.caseData.tabs?.financialNarrative && (
+                    <div className="callout callout-warning text-sm">
+                      <strong>Ringkasan Narasi Keuangan:</strong> {config.caseData.tabs.financialNarrative}
+                    </div>
+                  )}
                   <div className="grid-2 text-sm">
                     <div className="card" style={{ padding: '0.75rem' }}>
                       <div className="muted">Rencana Pengeluaran Kumulatif (Target {config.caseData.financial.plannedPct}%)</div>
@@ -689,27 +706,48 @@ export function ExerciseForm({
               )}
 
               {caseTab === 'tim' && (
-                <ul className="text-sm" style={{ margin: 0, paddingLeft: '1.2rem' }}>
-                  {(config.caseData.tabs?.team || []).map((n: string, i: number) => (
-                    <li key={i}>{n}</li>
-                  ))}
-                </ul>
+                <div className="stack-sm">
+                  {config.caseData.tabs?.teamNarrative && (
+                    <div className="callout callout-info text-sm">
+                      <strong>Cerita Kondisi Tim:</strong> {config.caseData.tabs.teamNarrative}
+                    </div>
+                  )}
+                  <ul className="text-sm" style={{ margin: 0, paddingLeft: '1.2rem' }}>
+                    {(config.caseData.tabs?.team || []).map((n: string, i: number) => (
+                      <li key={i}>{n}</li>
+                    ))}
+                  </ul>
+                </div>
               )}
 
               {caseTab === 'kemitraan' && (
-                <ul className="text-sm" style={{ margin: 0, paddingLeft: '1.2rem' }}>
-                  {(config.caseData.tabs?.partnership || []).map((n: string, i: number) => (
-                    <li key={i}>{n}</li>
-                  ))}
-                </ul>
+                <div className="stack-sm">
+                  {config.caseData.tabs?.partnershipNarrative && (
+                    <div className="callout callout-info text-sm">
+                      <strong>Cerita Kondisi Kemitraan:</strong> {config.caseData.tabs.partnershipNarrative}
+                    </div>
+                  )}
+                  <ul className="text-sm" style={{ margin: 0, paddingLeft: '1.2rem' }}>
+                    {(config.caseData.tabs?.partnership || []).map((n: string, i: number) => (
+                      <li key={i}>{n}</li>
+                    ))}
+                  </ul>
+                </div>
               )}
 
               {caseTab === 'risiko' && (
-                <ul className="text-sm" style={{ margin: 0, paddingLeft: '1.2rem' }}>
-                  {(config.caseData.tabs?.risk_accountability || []).map((n: string, i: number) => (
-                    <li key={i}>{n}</li>
-                  ))}
-                </ul>
+                <div className="stack-sm">
+                  {config.caseData.tabs?.riskNarrative && (
+                    <div className="callout callout-warning text-sm">
+                      <strong>Cerita Kondisi Risiko & Akuntabilitas:</strong> {config.caseData.tabs.riskNarrative}
+                    </div>
+                  )}
+                  <ul className="text-sm" style={{ margin: 0, paddingLeft: '1.2rem' }}>
+                    {(config.caseData.tabs?.risk_accountability || []).map((n: string, i: number) => (
+                      <li key={i}>{n}</li>
+                    ))}
+                  </ul>
+                </div>
               )}
 
               {Array.isArray(config.progressiveUpdates) && config.progressiveUpdates.length > 0 && (
@@ -764,19 +802,69 @@ export function ExerciseForm({
                   <div className="grid-2">
                     <div className="field">
                       <label>Bukti / Alasan Penilaian *</label>
-                      <textarea className="textarea" disabled={readOnly} value={cur.evidence || ''} onChange={(e) => setField('evidence', e.target.value)} />
+                      <textarea
+                        className="textarea"
+                        disabled={readOnly}
+                        placeholder={
+                          cur.status === 'hijau'
+                            ? 'Bukti apa yang menunjukkan dimensi ini berjalan sesuai jalur?'
+                            : 'Tuliskan bukti dari data/narasi kasus di atas...'
+                        }
+                        value={cur.evidence || ''}
+                        onChange={(e) => setField('evidence', e.target.value)}
+                      />
                     </div>
                     <div className="field">
-                      <label>Informasi Tambahan yang Dibutuhkan {cur.status === 'abu_abu' ? '*' : ''}</label>
-                      <textarea className="textarea" disabled={readOnly} value={cur.neededInfo || ''} onChange={(e) => setField('neededInfo', e.target.value)} />
+                      <label>
+                        {cur.status === 'hijau'
+                          ? 'Hal yang Tetap Perlu Dipantau (opsional)'
+                          : `Informasi Tambahan yang Dibutuhkan ${cur.status === 'abu_abu' ? '*' : '(opsional)'}`}
+                      </label>
+                      <textarea
+                        className="textarea"
+                        disabled={readOnly}
+                        placeholder={
+                          cur.status === 'hijau'
+                            ? 'Opsional: sinyal awal yang perlu tetap dijaga agar tidak menurun'
+                            : 'Data tambahan apa yang Anda butuhkan sebelum mengambil kesimpulan?'
+                        }
+                        value={cur.neededInfo || ''}
+                        onChange={(e) => setField('neededInfo', e.target.value)}
+                      />
                     </div>
                     <div className="field">
-                      <label>Potensi Dampak</label>
-                      <input className="input" disabled={readOnly} value={cur.potentialImpact || ''} onChange={(e) => setField('potentialImpact', e.target.value)} />
+                      <label>
+                        {cur.status === 'hijau' ? 'Faktor Penjaga Keberlanjutan (opsional)' : 'Potensi Dampak'}
+                      </label>
+                      <input
+                        className="input"
+                        disabled={readOnly}
+                        placeholder={
+                          cur.status === 'hijau'
+                            ? 'Opsional: apa yang membuat dimensi ini kuat?'
+                            : 'Apa dampaknya bila persoalan ini dibiarkan?'
+                        }
+                        value={cur.potentialImpact || ''}
+                        onChange={(e) => setField('potentialImpact', e.target.value)}
+                      />
                     </div>
                     <div className="field">
-                      <label>Tindakan yang Disarankan {cur.status === 'merah' ? '(Prioritas *)' : ''}</label>
-                      <input className="input" disabled={readOnly} value={cur.recommendedAction || ''} onChange={(e) => setField('recommendedAction', e.target.value)} />
+                      <label>
+                        {cur.status === 'hijau'
+                          ? 'Langkah Pemeliharaan agar Tetap Sesuai Jalur (opsional)'
+                          : `Tindakan yang Disarankan ${cur.status === 'merah' ? '(Prioritas *)' : ''}`}
+                      </label>
+                      <input
+                        className="input"
+                        disabled={readOnly}
+                        placeholder={
+                          cur.status === 'hijau'
+                            ? 'Opsional: mis. pertahankan tinjauan rutin bulanan'
+                            : 'Tindakan perbaikan konkret yang perlu dilakukan...'
+                        }
+                        value={cur.recommendedAction || ''}
+                        onChange={(e) => setField('recommendedAction', e.target.value)}
+                      />
                     </div>
                   </div>
                 </div>
@@ -881,21 +969,36 @@ export function ExerciseForm({
           </div>
         )}
 
-        {/* 9. BRANCHING SCENARIO (Sesi 4: 6 Skenario Keputusan Bertahap) */}
+        {/* 9. BRANCHING SCENARIO (Sesi 4: Stepper Bertahap Visual) */}
         {exercise.exerciseType === 'branching_scenario' && Array.isArray(config.scenarios) && (
           <div className="stack-md">
-            <div className="tabs">
+            {(() => {
+              const completedCount = config.scenarios.filter(
+                (s: any) => (payload.completedScenarios?.[s.id]?.path?.length || 0) >= 2
+              ).length;
+              return (
+                <div className="callout callout-info row-between text-sm">
+                  <span>
+                    <strong>Progres Skenario Anda: {completedCount} dari {config.scenarios.length} selesai</strong>{' '}
+                    (selesaikan minimal 1 skenario untuk mengirim; kerjakan lebih banyak bila waktu tersedia).
+                  </span>
+                </div>
+              );
+            })()}
+
+            <div className="row" style={{ gap: '0.4rem' }}>
               {config.scenarios.map((sc: any, idx: number) => {
                 const done = (payload.completedScenarios?.[sc.id]?.path?.length || 0) >= 2;
                 return (
                   <button
                     key={sc.id}
                     type="button"
-                    className={`tab-btn ${activeScenarioIdx === idx ? 'active' : ''}`}
+                    className={`btn btn-sm ${activeScenarioIdx === idx ? 'btn-primary' : done ? 'btn-secondary' : 'btn-secondary'}`}
+                    style={done && activeScenarioIdx !== idx ? { borderColor: 'var(--green-primary)', background: '#edf5f0' } : undefined}
                     onClick={() => setActiveScenarioIdx(idx)}
                   >
                     {done ? '✓ ' : ''}
-                    {idx + 1}. {sc.title}
+                    Kasus {idx + 1}: {sc.title}
                   </button>
                 );
               })}
@@ -927,75 +1030,113 @@ export function ExerciseForm({
                   },
                 });
 
+              const currentStepNum = choice2 ? 3 : choice1 ? 2 : 1;
+
               return (
                 <div className="stack-md">
+                  {/* Visual Stepper Bar */}
+                  <div
+                    className="grid-3 text-sm"
+                    style={{ background: '#f4f8f5', padding: '0.65rem 0.85rem', borderRadius: 10, border: '1px solid var(--border-subtle)' }}
+                  >
+                    <div style={{ fontWeight: currentStepNum >= 1 ? 700 : 500, color: currentStepNum >= 1 ? 'var(--green-dark)' : 'var(--text-secondary)' }}>
+                      {choice1 ? '✓' : '1.'} Tahap 1: Keputusan Awal
+                    </div>
+                    <div style={{ fontWeight: currentStepNum >= 2 ? 700 : 500, color: currentStepNum >= 2 ? 'var(--green-dark)' : 'var(--text-secondary)' }}>
+                      {choice2 ? '✓' : '2.'} Tahap 2: Respons Lanjutan
+                    </div>
+                    <div style={{ fontWeight: currentStepNum === 3 ? 700 : 500, color: currentStepNum === 3 ? 'var(--green-primary)' : 'var(--text-secondary)' }}>
+                      {choice2 ? '✓ Kasus Selesai' : '3. Hasil & Refleksi'}
+                    </div>
+                  </div>
+
                   {sc.isSafeguarding && (
                     <div className="callout callout-danger text-sm">
                       <strong>Catatan Keamanan & Kerahasiaan (Kasus Fiktif):</strong> Skenario ini fiktif. Utamakan keselamatan & kerahasiaan, jangan menuliskan identitas korban atau pelaku nyata, dan jangan melakukan investigasi sendiri di luar mandat. Jawaban pribadi Anda tidak pernah tampil di layar bersama.
                     </div>
                   )}
-                  <div className="callout callout-info">
-                    <div className="text-sm muted">{sc.context}</div>
-                    <p style={{ margin: '0.4rem 0 0', fontWeight: 500 }}>{sc.initialInfo}</p>
+
+                  {/* KARTU LANGKAH 1 */}
+                  <div className="card stack-sm" style={{ borderLeft: '4px solid var(--green-primary)' }}>
+                    <span className="badge badge-green" style={{ alignSelf: 'flex-start' }}>
+                      LANGKAH 1 · PAHAMI SITUASI & AMBIL KEPUTUSAN AWAL
+                    </span>
+                    <div className="muted text-sm">{sc.context}</div>
+                    <p style={{ margin: '0.2rem 0 0.4rem', fontWeight: 600, color: 'var(--green-dark)' }}>{sc.initialInfo}</p>
+
+                    {stage1 && (
+                      <div className="stack-sm">
+                        <div style={{ fontWeight: 600 }}>{stage1.prompt}</div>
+                        {(stage1.choices || []).map((opt: any) => (
+                          <button
+                            key={opt.choiceId}
+                            type="button"
+                            disabled={readOnly}
+                            onClick={() => updateScenario([{ stageId: stage1.stageId, choiceId: opt.choiceId }])}
+                            className={`btn ${step1?.choiceId === opt.choiceId ? 'btn-primary' : 'btn-secondary'}`}
+                            style={{ justifyContent: 'flex-start', textAlign: 'left', height: 'auto', padding: '0.75rem 1rem' }}
+                          >
+                            <strong>{opt.choiceId}.</strong>&nbsp;{opt.label}
+                          </button>
+                        ))}
+                      </div>
+                    )}
                   </div>
 
-                  {stage1 && (
-                    <div className="stack-sm">
-                      <strong>{stage1.title}: {stage1.prompt}</strong>
-                      {(stage1.choices || []).map((opt: any) => (
-                        <button
-                          key={opt.choiceId}
-                          type="button"
-                          disabled={readOnly}
-                          onClick={() => updateScenario([{ stageId: stage1.stageId, choiceId: opt.choiceId }])}
-                          className={`btn ${step1?.choiceId === opt.choiceId ? 'btn-primary' : 'btn-secondary'}`}
-                          style={{ justifyContent: 'flex-start', textAlign: 'left', height: 'auto', padding: '0.7rem 1rem' }}
-                        >
-                          <strong>{opt.choiceId}.</strong>&nbsp;{opt.label}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-
-                  {choice1 && (
-                    <div className="callout callout-warning text-sm">
-                      <strong>Konsekuensi Tahap 1 ({choice1.approachTag}):</strong> {choice1.consequence}
-                    </div>
-                  )}
-
-                  {stage2 && (
-                    <div className="stack-sm">
-                      <div className="callout callout-info">
-                        <strong>{stage2.title}</strong>
-                        <p style={{ margin: '0.35rem 0 0' }}>{stage2.prompt}</p>
+                  {/* KARTU LANGKAH 2 (MUNCUL OTOMATIS SESUDAH PILIH TAHAP 1) */}
+                  {choice1 && stage2 && (
+                    <div className="card stack-sm" style={{ borderLeft: '4px solid var(--yellow-reflection)', background: '#fffdf8' }}>
+                      <span className="badge badge-yellow" style={{ alignSelf: 'flex-start' }}>
+                        LANGKAH 2 · DAMPAK PILIHAN ANDA & KEPUTUSAN LANJUTAN
+                      </span>
+                      <div className="callout callout-warning text-sm">
+                        <strong>Dampak Keputusan Tahap 1 ({choice1.approachTag}):</strong> {choice1.consequence}
                       </div>
-                      {(stage2.choices || []).map((opt: any) => (
-                        <button
-                          key={opt.choiceId}
-                          type="button"
-                          disabled={readOnly}
-                          onClick={() =>
-                            updateScenario([
-                              { stageId: stage1.stageId, choiceId: step1.choiceId },
-                              { stageId: stage2.stageId, choiceId: opt.choiceId },
-                            ])
-                          }
-                          className={`btn ${step2?.choiceId === opt.choiceId ? 'btn-primary' : 'btn-secondary'}`}
-                          style={{ justifyContent: 'flex-start', textAlign: 'left', height: 'auto', padding: '0.7rem 1rem' }}
-                        >
-                          <strong>{opt.choiceId}.</strong>&nbsp;{opt.label}
-                        </button>
-                      ))}
+                      <div style={{ fontWeight: 600, color: 'var(--green-dark)' }}>
+                        {stage2.title} — {stage2.prompt}
+                      </div>
+                      <div className="stack-sm">
+                        {(stage2.choices || []).map((opt: any) => (
+                          <button
+                            key={opt.choiceId}
+                            type="button"
+                            disabled={readOnly}
+                            onClick={() =>
+                              updateScenario([
+                                { stageId: stage1.stageId, choiceId: step1.choiceId },
+                                { stageId: stage2.stageId, choiceId: opt.choiceId },
+                              ])
+                            }
+                            className={`btn ${step2?.choiceId === opt.choiceId ? 'btn-primary' : 'btn-secondary'}`}
+                            style={{ justifyContent: 'flex-start', textAlign: 'left', height: 'auto', padding: '0.75rem 1rem' }}
+                          >
+                            <strong>{opt.choiceId}.</strong>&nbsp;{opt.label}
+                          </button>
+                        ))}
+                      </div>
                     </div>
                   )}
 
+                  {/* KARTU LANGKAH 3 (HASIL & REFLEKSI) */}
                   {choice2 && (
-                    <div className="callout text-sm stack-sm">
+                    <div className="card stack-sm" style={{ borderLeft: '4px solid var(--green-dark)', background: '#f2f8f4' }}>
+                      <div className="row-between">
+                        <span className="badge badge-green">✓ LANGKAH 3 · KONSEKUENSI AKHIR & REFLEKSI</span>
+                        {activeScenarioIdx < config.scenarios.length - 1 && (
+                          <button
+                            type="button"
+                            className="btn btn-secondary btn-sm"
+                            onClick={() => setActiveScenarioIdx(activeScenarioIdx + 1)}
+                          >
+                            Lanjut ke Kasus {activeScenarioIdx + 2} →
+                          </button>
+                        )}
+                      </div>
                       <div>
                         <strong>Konsekuensi Tahap 2 ({choice2.approachTag}):</strong> {choice2.consequence}
                       </div>
                       <div className="field">
-                        <label>Catatan Refleksi Pribadi untuk Skenario Ini (opsional)</label>
+                        <label>Catatan Refleksi Pribadi untuk Kasus Ini (opsional)</label>
                         <textarea
                           className="textarea"
                           disabled={readOnly}
@@ -1295,7 +1436,10 @@ export function ExerciseForm({
           <div className="stack-md">
             {!isClosed && (
               <div className="card stack-sm" style={{ background: '#f8faf8' }}>
-                <strong>Kirim Gagasan Baru (Anonim di Layar Bersama)</strong>
+                <strong>Ruang Aman & Anonim — Kirim Gagasan Perbaikan</strong>
+                <p className="muted text-sm" style={{ margin: 0 }}>
+                  Gagasan Anda langsung tampil secara anonim (tanpa nama) di dinding bersama agar seluruh peserta dapat membaca dan memilih prioritas secara terbuka.
+                </p>
                 <div className="grid-2">
                   <div className="field">
                     <label htmlFor="idea_cat">Kategori Gagasan</label>
@@ -1318,27 +1462,14 @@ export function ExerciseForm({
                 </div>
                 <div className="row">
                   <button type="button" className="btn btn-primary" disabled={submitting} onClick={handleSendIdea}>
-                    {submitting ? 'Mengirim...' : 'Kirim Gagasan'}
+                    {submitting ? 'Mengirim...' : 'Kirim Gagasan (Anonim)'}
                   </button>
                 </div>
               </div>
             )}
 
-            {ideaWall?.myPendingIdeas?.length > 0 && (
-              <div className="callout callout-info text-sm">
-                <strong>Gagasan Anda yang Menunggu Moderasi Fasilitator ({ideaWall.myPendingIdeas.length}):</strong>
-                <ul style={{ margin: '0.35rem 0 0', paddingLeft: '1.2rem' }}>
-                  {ideaWall.myPendingIdeas.map((i: any) => (
-                    <li key={i.ideaId}>
-                      [{i.category}] {i.ideaText}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-
             <div className="row-between">
-              <strong>Gagasan yang Disetujui ({ideaWall?.approvedIdeas?.length || 0})</strong>
+              <strong>Dinding Gagasan Anonim ({ideaWall?.approvedIdeas?.length || 0})</strong>
               <span className={`badge ${ideaWall?.votingOpen ? 'badge-green' : 'badge-gray'}`}>
                 {ideaWall?.votingOpen
                   ? `Pemilihan Dibuka · Suara Anda: ${ideaWall.myVoteCount}/${ideaWall.maxVotes}`
@@ -1347,7 +1478,7 @@ export function ExerciseForm({
             </div>
 
             {(!ideaWall?.approvedIdeas || ideaWall.approvedIdeas.length === 0) ? (
-              <div className="muted">Belum ada gagasan yang disetujui untuk ditampilkan.</div>
+              <div className="muted">Belum ada gagasan masuk. Jadilah yang pertama berbagi gagasan secara anonim!</div>
             ) : (
               <div className="stack-sm">
                 {ideaWall.approvedIdeas.map((idea: any) => (

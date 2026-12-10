@@ -74,9 +74,11 @@ test('Jadwal tepat 3 blok × 2 jam (120 menit) dengan 2 slide Coffee Break 10 me
   assert.equal(breaks[1].breakMinutes, 10);
 });
 
-test('Materi QUILL & TILIK (Sesi 3) serta Materi & Latihan RACI (Sesi 5) tersedia lengkap', () => {
-  const quillTilik = MATERIALS.find((m) => m.materialId === 'MAT_S3_03');
-  assert.ok(quillTilik && quillTilik.title.includes('QUILL') && quillTilik.title.includes('TILIK'));
+test('Materi QUILL (BVA) & TILIK (Keluaran/Hasil + Tracking Budget + Analisis) disajikan dalam 2 slide terpisah + Materi & Latihan RACI', () => {
+  const quillSlide = MATERIALS.find((m) => m.materialId === 'MAT_S3_03');
+  const tilikSlide = MATERIALS.find((m) => m.materialId === 'MAT_S3_04');
+  assert.ok(quillSlide && quillSlide.title.includes('QUILL') && quillSlide.title.includes('BVA'));
+  assert.ok(tilikSlide && tilikSlide.title.includes('TILIK') && tilikSlide.title.includes('Analisis'));
 
   const raciMat = MATERIALS.find((m) => m.materialId === 'MAT_S5_01');
   const raciEx = MATERIALS.find((m) => m.materialId === 'MAT_S5_02');
@@ -85,6 +87,24 @@ test('Materi QUILL & TILIK (Sesi 3) serta Materi & Latihan RACI (Sesi 5) tersedi
 
   const raciExercise = getExerciseById('ORGANISATIONAL_ROLE_MATRIX')!;
   assert.ok(raciExercise.exerciseTitle.includes('RACI'));
+
+  const riskGuideSlide = MATERIALS.find((m) => m.materialId === 'MAT_S4_03');
+  assert.ok(riskGuideSlide && riskGuideSlide.title.includes('Matriks Risiko 5×5'));
+});
+
+test('Sesi 1: Latihan "Haruskah Saya Mengerjakan Ini?" muncul tepat setelah Slide 8 (intro_SES_01) dengan 4 opsi MECE', () => {
+  const slides = buildDeckSlides(true);
+  assert.equal(slides[7].slideId, 'intro_SES_01');
+  assert.equal(slides[8].slideId, 'ex_PM_ROLE_CLASSIFICATION');
+
+  const ex = getExerciseById('PM_ROLE_CLASSIFICATION')!;
+  assert.equal(ex.configuration.options.length, 4);
+  assert.deepEqual(ex.configuration.options, [
+    'Kerjakan sendiri (PM)',
+    'Delegasikan ke tim (PM awasi mutu)',
+    'Koordinasikan lintas pihak',
+    'Eskalasi / minta persetujuan',
+  ]);
 });
 
 test('Hasil agregat tetap tampil lengkap walau baru ada 1 jawaban peserta (minAggregateResponses = 1)', () => {

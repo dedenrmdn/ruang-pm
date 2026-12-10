@@ -1,5 +1,18 @@
 # CHANGELOG.md — Riwayat Perubahan RUANG PM
 
+## v3.2.0 — Penyempurnaan Alur Fasilitasi Sesi 1–6, Opsi MECE, Slide Terpisah QUILL & TILIK, & Ruang Aman Anonim
+- **Urutan Slide Sesi 1**: Memindahkan latihan `Haruskah Saya Mengerjakan Ini?` (`ex_PM_ROLE_CLASSIFICATION`) tepat setelah Slide 8 (`intro_SES_01`) sebelum materi Sesi 1 agar bersifat induktif.
+- **4 Opsi MECE (`PM_ROLE_CLASSIFICATION`)**: Mengganti 5 opsi lama menjadi 4 batas kewenangan yang saling lepas dan menyeluruh (*MECE*): `Kerjakan sendiri (PM)`, `Delegasikan ke tim (PM awasi mutu)`, `Koordinasikan lintas pihak`, dan `Eskalasi / minta persetujuan`.
+- **Perbaikan Grafik Refleksi 2 Minggu Tanpa PM**: Memperbaiki pencocokan ID `PM_DEPENDENCY_REFLECTION` pada `AnalysisView.tsx` agar grafik distribusi langsung muncul mulai dari 1 jawaban.
+- **2 Slide Terpisah QUILL & TILIK (Sesi 3)**: Memisahkan `MAT_S3_03` khusus **QUILL** (serapan anggaran BVA + panduan *live walkthrough* fasilitator) dan `MAT_S3_04` khusus **TILIK** (capaian keluaran & hasil, *tracking budget*, & analisis + panduan *live walkthrough* fasilitator).
+- **Narasi Cerita & UX Status Hijau pada Simulator Sesi 3**: Menambahkan narasi cerita berbahasa awam di setiap tab studi kasus fiktif, serta menyesuaikan label isian saat peserta memilih status `Hijau — Sesuai jalur` menjadi catatan keberlanjutan/pemeliharaan opsional.
+- **Simulasi Keputusan Bertahap Sesi 4 (Visual Stepper + Navigator Kasus Proyektor)**: Menambahkan *visual stepper* 3 langkah yang jelas di layar peserta serta navigator rekap per kasus (`Kasus 1` s.d. `Kasus 6`) lengkap dengan konteks cerita, pertanyaan tahap 1, grafik pilihan kelas, dan bahan diskusi di layar proyektor.
+- **Dinding Gagasan Ruang Aman Anonim Langsung Tampil**: Menghilangkan keharusan persetujuan moderasi pada `POST /api/participant/ideas` sehingga gagasan langsung tampil apa adanya secara anonim.
+- **Pintasan Form Sesi 6**: Menambahkan tombol pintas langsung pada slide pembuka `intro_SES_06` menuju slide formulir `Evaluasi Pembelajaran` & `Komitmen Perbaikan 30 Hari`.
+- **Slide Penjelasan Matriks Risiko 5×5 (`MAT_S4_03`)**: Menambahkan slide penjelasan khusus sumbu vertikal `K1–K5` (Kemungkinan), sumbu horizontal `D1–D5` (Dampak), rumus `K × D`, zona warna, dan cara membaca pergeseran titik `● Awal → ★ Setelah Mitigasi` sebelum latihan Peta Risiko.
+- **Tab `Unduh Materi` di Halaman Peserta**: Menambahkan tab khusus berisi seluruh penjelasan materi non-latihan dari layar proyektor dengan tombol 1-klik unduh file materi offline (`.html`) & cetak/simpan PDF.
+- **Ringkasan Pribadi Fokus Grafik + Rencana Perubahan**: Menyaring halaman `Komitmen & Ringkasan` peserta agar hanya menampilkan analisis pribadi bergrafik (`Alokasi Waktu`, `Peta Kapasitas`, `Kelengkapan Instrumen`, `Peta Risiko 5×5`) ditambah tabel **Rencana Apa yang Akan Saya Ubah (Komitmen 30 Hari)**.
+
 ## v3.1.0 — Redesign Fokus Kerja Individu, Materi & Latihan RACI, QUILL & TILIK, serta Coffee Break 10 Menit tiap 2 Jam
 - **Fokus Kerja Individu (100% Tanpa Kerja Kelompok)**: Mengubah seluruh 15 latihan menjadi `responseScope: 'individual'` (`MINIMUM_PROJECT_STANDARD`, `PROJECT_HEALTH_SIMULATOR`, `CORRECTIVE_ACTION_PLAN`, dan `ORGANISATIONAL_ROLE_MATRIX`), menghapus tab `Kelompok Saya` di sisi peserta, serta menyederhanakan panel fasilitator ke `Daftar Peserta` bersih.
 - **Materi & Latihan Matriks RACI (Sesi 5)**: Menambahkan materi kerangka **RACI** (Responsible, Accountable, Consulted, Informed + aturan emas tepat 1 `A`), tabel contoh penerapan RACI proyek nonprofit (`MAT_S5_01`, `MAT_S5_02`), serta memperbarui latihan Sesi 5 menjadi **Latihan Matriks RACI: Praktik Saat Ini vs Harapan**.

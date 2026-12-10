@@ -140,7 +140,7 @@ export async function GET(req: Request) {
         keyTakeaways: s.keyTakeaways,
         workplaceApplication: s.workplaceApplication,
         unlocked,
-        materials: unlocked ? sessMats : [],
+        materials: sessMats,
         exercises: sessExs,
       };
     });
