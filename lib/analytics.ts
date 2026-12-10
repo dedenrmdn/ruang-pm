@@ -847,10 +847,27 @@ export function computeAggregateAnalysis(
         }
         return { label: t, count: cnt, percentage: round1((cnt / validCount) * 100) };
       });
+      const anonymousRows = submittedRows.map((r, idx) => {
+        const list = Array.isArray(r.response_json?.commitments) ? r.response_json.commitments : [];
+        const byType: Record<string, string> = {};
+        for (const c of list) {
+          if (c?.commitmentType && c?.actionDescription) {
+            byType[c.commitmentType] = c.actionDescription;
+          }
+        }
+        return {
+          respondentLabel: `Peserta #${idx + 1}`,
+          HENTIKAN: byType.HENTIKAN || '-',
+          PERBAIKI: byType.PERBAIKI || '-',
+          MULAI: byType.MULAI || '-',
+          DUKUNGAN: byType.DUKUNGAN || '-',
+        };
+      });
       return {
         ...base,
         typeCounts,
-        narrative: `${validCount} peserta telah menyusun Komitmen Perbaikan 30 Hari pribadi (isi komitmen bersifat privat untuk masing-masing peserta).`,
+        anonymousRows,
+        narrative: `${validCount} peserta telah menyusun Komitmen Perbaikan 30 Hari. Tabel di bawah menampilkan rencana perubahan secara anonim sebagai bahan refleksi & inspirasi bersama.`,
       };
     }
 

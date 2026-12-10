@@ -782,16 +782,18 @@ export const MATERIALS: MaterialDef[] = [
     contentType: 'takeaway',
     isRequired: true,
     content: {
-      lead: 'Pelatihan enam jam hanya menjadi titik awal. Perubahan nyata terjadi saat kebiasaan kerja kita di proyek ikut bergeser.',
+      lead: 'Pelatihan enam jam hari ini baru menjadi langkah awal. Perubahan nyata terjadi saat kebiasaan kerja kita di proyek ikut bergeser — mari wujudkan melalui Komitmen Perbaikan 30 Hari Anda pada slide berikutnya!',
       highlights: [
         'HENTIKAN — satu kebiasaan operasional/teknis yang tidak lagi perlu Anda pegang sendiri.',
         'PERBAIKI — satu praktik pengelolaan yang sudah ada agar lebih konsisten dan berbasis bukti.',
-        'MULAI — satu praktik baru (tinjauan deviasi bulanan, sinyal dini risiko, atau klarifikasi peran unit).',
-        'DUKUNGAN — dukungan spesifik yang Anda butuhkan dari tim atau organisasi.',
+        'MULAI — satu praktik baru (tinjauan deviasi QUILL/TILIK, sinyal dini risiko, atau kejelasan RACI).',
+        'DUKUNGAN — dukungan spesifik yang Anda butuhkan dari tim atau organisasi agar perubahan berjalan.',
       ],
-      paragraphs: [
-        'Setelah menyimpan komitmen, unduh atau cetak Ringkasan Pembelajaran Pribadi Anda. Anda juga dapat kembali memperbarui status pelaksanaan komitmen 30 hari kapan saja.',
-      ],
+      callout: {
+        tone: 'info',
+        title: 'Siap Menulis Komitmen 30 Hari Anda?',
+        text: 'Pada slide berikutnya, silakan isi Komitmen Perbaikan 30 Hari secara jujur dan realistis. Ringkasan rencana perbaikan kelas akan ditampilkan secara anonim di layar bersama sebagai inspirasi, lalu Anda dapat mencetak Ringkasan Pribadi & mengunduh modul materi lengkap.',
+      },
     },
   },
 ];
@@ -1513,25 +1515,31 @@ export function buildDeckSlides(includeFacilitatorNotes = true): DeckSlide[] {
       if (firstEx) pushExercise(firstEx);
       pushMaterials();
       for (const ex of sessExs.filter((e) => e.exerciseId !== 'PM_ROLE_CLASSIFICATION')) pushExercise(ex);
+    } else if (s.sessionId === 'SES_06') {
+      // Sesi 6 ringkas langsung ke aksi: Menjembatani Perubahan 30 Hari -> Komitmen 30 Hari -> Evaluasi -> langsung Slide Kelulusan
+      pushMaterials();
+      for (const ex of sessExs) pushExercise(ex);
     } else {
       pushIntro();
       pushMaterials();
       for (const ex of sessExs) pushExercise(ex);
     }
 
-    slides.push({
-      slideId: `sum_${s.sessionId}`,
-      slideIndex: slides.length,
-      slideType: 'session_summary',
-      sessionId: s.sessionId,
-      sessionOrder: s.sessionOrder,
-      sessionTitle: s.sessionTitle,
-      title: `Kesimpulan Sesi ${s.sessionOrder} — ${s.sessionTitle}`,
-      discussionQuestions: s.discussionQuestions,
-      keyTakeaways: s.keyTakeaways,
-      workplaceApplication: s.workplaceApplication,
-      facilitatorNotes: fNotes,
-    });
+    if (s.sessionId !== 'SES_06') {
+      slides.push({
+        slideId: `sum_${s.sessionId}`,
+        slideIndex: slides.length,
+        slideType: 'session_summary',
+        sessionId: s.sessionId,
+        sessionOrder: s.sessionOrder,
+        sessionTitle: s.sessionTitle,
+        title: `Kesimpulan Sesi ${s.sessionOrder} — ${s.sessionTitle}`,
+        discussionQuestions: s.discussionQuestions,
+        keyTakeaways: s.keyTakeaways,
+        workplaceApplication: s.workplaceApplication,
+        facilitatorNotes: fNotes,
+      });
+    }
 
     // Sisipkan Coffee Break 10 menit setiap tepat 2 jam (120 menit) efektif belajar
     if (s.sessionId === 'SES_02') {

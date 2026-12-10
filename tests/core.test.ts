@@ -93,10 +93,13 @@ test('Materi QUILL (BVA) & TILIK (Keluaran/Hasil + Tracking Budget + Analisis) d
   assert.ok(riskGuideSlide && riskGuideSlide.title.includes('Matriks Risiko 5×5'));
 
   const slides = buildDeckSlides(true);
+  assert.equal(slides.find((s) => s.slideId === 'intro_SES_06'), undefined);
+  assert.equal(slides.find((s) => s.slideId === 'sum_SES_06'), undefined);
+  const mat6Idx = slides.findIndex((s) => s.slideId === 'mat_MAT_S6_01');
   const comIdx = slides.findIndex((s) => s.slideId === 'ex_ACTION_COMMITMENT');
   const evalIdx = slides.findIndex((s) => s.slideId === 'ex_TRAINING_EVALUATION');
-  assert.ok(comIdx > 0 && evalIdx === comIdx + 1);
-  assert.equal(slides[slides.length - 1].slideId, 'graduation');
+  const gradIdx = slides.findIndex((s) => s.slideId === 'graduation');
+  assert.ok(mat6Idx > 0 && comIdx === mat6Idx + 1 && evalIdx === comIdx + 1 && gradIdx === evalIdx + 1);
   assert.equal(slides[slides.length - 1].slideType, 'graduation');
 });
 

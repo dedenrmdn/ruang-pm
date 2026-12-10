@@ -776,14 +776,44 @@ export function AggregateAnalysisView({
         </div>
       )}
 
-      {exerciseId === 'ACTION_COMMITMENT' && Array.isArray(aggregate.typeCounts) && (
-        <HorizontalBarChart
-          items={aggregate.typeCounts.map((t: any) => ({
-            label: `Komitmen ${t.label}`,
-            value: t.percentage,
-            subtitle: `${t.count} peserta`,
-          }))}
-        />
+      {exerciseId === 'ACTION_COMMITMENT' && (
+        <div className="stack-md">
+          {Array.isArray(aggregate.anonymousRows) && aggregate.anonymousRows.length > 0 && (
+            <div className="table-wrap">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>Peserta (Anonim)</th>
+                    <th>HENTIKAN</th>
+                    <th>PERBAIKI</th>
+                    <th>MULAI</th>
+                    <th>DUKUNGAN DIBUTUHKAN</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {aggregate.anonymousRows.map((row: any, idx: number) => (
+                    <tr key={idx}>
+                      <td style={{ fontWeight: 700, whiteSpace: 'nowrap' }}>{row.respondentLabel}</td>
+                      <td>{row.HENTIKAN}</td>
+                      <td>{row.PERBAIKI}</td>
+                      <td>{row.MULAI}</td>
+                      <td>{row.DUKUNGAN}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          {Array.isArray(aggregate.typeCounts) && (
+            <HorizontalBarChart
+              items={aggregate.typeCounts.map((t: any) => ({
+                label: `Komitmen ${t.label}`,
+                value: t.percentage,
+                subtitle: `${t.count} peserta`,
+              }))}
+            />
+          )}
+        </div>
       )}
 
       {exerciseId === 'ORGANISATIONAL_IDEA_WALL' && aggregate.ideaWall && (
