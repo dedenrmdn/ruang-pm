@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { computeAggregateAnalysis, computeIndividualAnalysis } from '../lib/analytics';
 import { buildDeckSlides, EXERCISES, getExerciseById, MATERIALS, SESSIONS } from '../lib/curriculum';
 import { buildStructuredParticipantReport, buildStructuredResponsesCsv } from '../lib/report-formatter';
+import { buildManagementReport } from '../lib/management-report';
 import { sanitizeForCsv, sanitizeText, signSessionToken, verifySessionToken } from '../lib/security';
 import { validateExerciseResponse } from '../lib/validation';
 
@@ -353,6 +354,94 @@ test('Rekap terstruktur seluruh isian peserta menghasilkan tabel & CSV aman tanp
   const csv = buildStructuredResponsesCsv(flatRows);
   assert.ok(csv.includes('PM-A1B2'));
   assert.ok(csv.includes("'=SUM(A1)"));
+});
+
+test('Laporan Komprehensif Manajemen menghasilkan 11 bab strategis dengan pola, radar kapasitas, & tanpa detail individu yang tidak perlu', () => {
+  const timeEx = getExerciseById('TIME_ALLOCATION')!;
+  const roleEx = getExerciseById('PM_ROLE_CLASSIFICATION')!;
+  const depEx = getExerciseById('PM_DEPENDENCY_REFLECTION')!;
+  const rcEx = getExerciseById('RESULTS_CHAIN_CLASSIFICATION')!;
+  const evalEx = getExerciseById('TRAINING_EVALUATION')!;
+
+  const sampleResponses = [
+    {
+      exercise_id: 'TIME_ALLOCATION',
+      participant_id: 'p1',
+      response_status: 'submitted',
+      response_json: { values: [35, 25, 10, 10, 0, 0, 20] },
+    },
+    {
+      exercise_id: 'LEARNING_EXPECTATIONS',
+      participant_id: 'p1',
+      response_status: 'submitted',
+      response_json: {
+        category: 'Keuangan',
+        answers: { biggest_challenge: 'BVA lambat', skill_to_strengthen: 'Analisis deviasi', org_system_issue: 'Alur persetujuan panjang' },
+      },
+    },
+    {
+      exercise_id: 'PM_ROLE_CLASSIFICATION',
+      participant_id: 'p1',
+      response_status: 'submitted',
+      response_json: { selections: { sit_01: 'Kerjakan sendiri (PM)', sit_02: 'Kerjakan sendiri (PM)' } },
+    },
+    {
+      exercise_id: 'PM_DEPENDENCY_REFLECTION',
+      participant_id: 'p1',
+      response_status: 'submitted',
+      response_json: { choice: 'yes_with_obstacles', reason: 'Belum ada SOP pelimpahan tugas saat PM cuti.' },
+    },
+    {
+      exercise_id: 'RESULTS_CHAIN_CLASSIFICATION',
+      participant_id: 'p1',
+      response_status: 'submitted',
+      response_json: { selections: { rc_1_1: 'Hasil (Outcome)', rc_1_5: 'Keluaran (Output)' } },
+    },
+    {
+      exercise_id: 'TRAINING_EVALUATION',
+      participant_id: 'p1',
+      response_status: 'submitted',
+      response_json: {
+        scores: { eval_1: 5, eval_2: 4, eval_3: 5, eval_4: 4 },
+        openAnswers: { key_learning: 'Fokus outcome', need_strengthening: 'RACI', suggestions: 'Perbanyak studi kasus' },
+      },
+    },
+  ];
+
+  const aggregates: Record<string, any> = {
+    TIME_ALLOCATION: computeAggregateAnalysis(timeEx, [sampleResponses[0]], { minAggregateResponses: 1 }),
+    LEARNING_EXPECTATIONS: computeAggregateAnalysis(getExerciseById('LEARNING_EXPECTATIONS')!, [sampleResponses[1]], { minAggregateResponses: 1 }),
+    PM_ROLE_CLASSIFICATION: computeAggregateAnalysis(roleEx, [sampleResponses[2]], { minAggregateResponses: 1 }),
+    PM_DEPENDENCY_REFLECTION: computeAggregateAnalysis(depEx, [sampleResponses[3]], { minAggregateResponses: 1 }),
+    RESULTS_CHAIN_CLASSIFICATION: computeAggregateAnalysis(rcEx, [sampleResponses[4]], { minAggregateResponses: 1 }),
+    TRAINING_EVALUATION: computeAggregateAnalysis(evalEx, [sampleResponses[5]], { minAggregateResponses: 1 }),
+  };
+
+  const mgmt = buildManagementReport({
+    aggregates,
+    responses: sampleResponses,
+    ideaWall: {
+      totalApproved: 1,
+      participantAuthorCount: 1,
+      voterCount: 1,
+      categoryDistribution: [{ label: 'Pembagian kewenangan', count: 1, percentage: 100 }],
+      topFive: [{ ideaId: 'i1', category: 'Pembagian kewenangan', ideaText: 'Susun matriks RACI resmi', voteCount: 3 }],
+      approvedIdeas: [{ ideaId: 'i1', category: 'Pembagian kewenangan', ideaText: 'Susun matriks RACI resmi', voteCount: 3 }],
+    },
+    commitments: [
+      { commitment_type: 'DUKUNGAN', action_description: 'Butuh SOP RACI', deadline: '30 hari', success_indicator: 'SOP terbit', support_required: 'Direktur Program' },
+    ],
+  });
+
+  assert.equal(mgmt.timeAllocation.validCount, 1);
+  assert.ok(mgmt.timeAllocation.highlights.length >= 2);
+  assert.equal(mgmt.learningExpectations.details.length, 1);
+  assert.ok(mgmt.roleClassification.mostMisaligned.some((x) => x.id === 'sit_01'));
+  assert.equal(mgmt.dependencyReflection.vulnerablePct, 100);
+  assert.equal(mgmt.resultsChain.levelStats.length, 5);
+  assert.equal(mgmt.ideaWallReport.topFive.length, 1);
+  assert.equal(mgmt.actionCommitments.supportRequests.length, 1);
+  assert.equal(mgmt.trainingEvaluation.overallAverage, 4.5);
 });
 
 console.log(`\nHasil: ${passed} lulus, ${failed} gagal.\n`);

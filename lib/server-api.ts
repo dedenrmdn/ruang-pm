@@ -18,6 +18,7 @@ import {
   buildStructuredResponsesCsv,
   formatParticipantRoster,
 } from './report-formatter';
+import { buildManagementReport } from './management-report';
 import type { ExerciseControlState, RiskThresholds, SessionTokenPayload, UserRole } from './types';
 
 export function okResponse<T>(data: T, message = '', status = 200) {
@@ -505,6 +506,12 @@ export async function buildOrganizationalReport(batchId: string) {
     votes: votes || [],
     commitments: commitments || [],
   });
+  const managementReport = buildManagementReport({
+    aggregates,
+    responses: responses || [],
+    ideaWall,
+    commitments: commitments || [],
+  });
 
   return {
     generatedAt: formatDateId(new Date()),
@@ -525,9 +532,10 @@ export async function buildOrganizationalReport(batchId: string) {
     participants: formatParticipantRoster(activeParticipants),
     aggregates,
     structuredSections,
+    managementReport,
     ideaWall,
     disclaimer:
-      'Laporan lengkap angkatan ini disusun secara deterministik dari hasil agregat dan isian peserta (khusus dokumentasi internal fasilitator & pembelajaran organisasi). Temuan tidak dimaksudkan sebagai evaluasi kinerja individu ataupun penetapan kebijakan resmi organisasi tanpa validasi manajemen Yayasan Penabulu.',
+      'Laporan komprehensif pelatihan ini disusun secara deterministik berdasarkan data agregat dan masukan anonim peserta untuk bahan pembelajaran serta pengambilan keputusan manajemen Yayasan Penabulu. Temuan tidak dimaksudkan sebagai evaluasi kinerja individu ataupun penetapan kebijakan resmi organisasi tanpa validasi manajemen.',
   };
 }
 

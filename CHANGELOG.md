@@ -1,5 +1,20 @@
 # CHANGELOG.md — Riwayat Perubahan RUANG PM
 
+## v3.4.0 — Laporan Komprehensif Pelatihan Khusus untuk Manajemen (11 Bab Eksekutif + Grafik SVG)
+- **Model Laporan Manajemen (`lib/management-report.ts`)**: Menyusun laporan eksekutif khusus untuk dikirimkan ke manajemen Yayasan Penabulu dengan struktur terkurasi: (1) Peserta Aktif, (2) Total Isian Latihan Terkirim, (3) Gagasan Perbaikan Masuk, lalu langsung masuk ke **11 bab rekap strategis** (tanpa tabel agregat mentah, tanpa daftar nama/kode individu, serta melewati Pemeriksaan Instrumen, Simulator Kesehatan Proyek, & Simulasi Keputusan/Risiko).
+- **Kedalaman Analisis & Visualisasi per Bab (`lib/pdf-report.ts` & `components/ManagementReportView.tsx`)**:
+  - **Bab 1 (Alokasi Waktu)**: Objektif + Grafik Donat 3 Kategori & Batang 7 Aktivitas + highlight & implikasi (tanpa per orang).
+  - **Bab 2 (Peta Kapasitas)**: Grafik Radar 8 Dimensi + area paling membutuhkan penguatan & area terkuat.
+  - **Bab 3 (Tantangan & Harapan)**: Grafik kategori + tabel rincian lengkap anonim.
+  - **Bab 4 (Haruskah Saya Mengerjakan Ini?)**: Analisis pola keseluruhan, letak kekeliruan utama per situasi, & refleksi manajemen.
+  - **Bab 5 (Dua Minggu Tanpa Kehadiran PM)**: Distribusi jawaban, sorotan mayoritas & proporsi kerentanan, serta pola penyebab anonim.
+  - **Bab 6 (Latihan Rantai Perubahan)**: Rata-rata ketepatan kelas, grafik ketepatan per 5 tingkatan, & pernyataan yang paling sering tertukar.
+  - **Bab 7 (Standar Minimum Instrumen Proyek)**: 4 grafik batang konsensus peserta & dukungan unit (tanpa username).
+  - **Bab 8 (Matriks RACI)**: Highlight keselarasan & area yang paling perlu diklarifikasi manajemen.
+  - **Bab 9 (Dinding Gagasan Perbaikan)**: Grafik tren kategori, Top 5 prioritas suara, & peta gagasan anonim dikelompokkan per tema.
+  - **Bab 10 (Komitmen Perbaikan 30 Hari)**: Rekap 4 kuadran (Hentikan–Perbaiki–Mulai–Dukungan) + sorotan khusus kebutuhan dukungan organisasi untuk manajemen.
+  - **Bab 11 (Evaluasi Pembelajaran)**: Grafik skor 4 aspek evaluasi + pola & rangkuman umpan balik kualitatif.
+
 ## v3.3.0 — Ekspor Laporan Lengkap & Rekap Terstruktur Seluruh Isian Peserta (PDF + CSV)
 - **Formatter Rekap Terstruktur (`lib/report-formatter.ts`)**: Mengurai seluruh jawaban peserta dari ke-16 latihan (Alokasi Waktu, Peta Kapasitas, Tantangan, MECE, Refleksi 2 Minggu, Rantai Perubahan 2 Kasus, 24 Instrumen, Standar Minimum, WE for JET, Tindakan Korektif, 6 Skenario Keputusan, Matriks Risiko 5×5, RACI, Dinding Gagasan, Komitmen 30 Hari, dan Evaluasi) menjadi tabel berbahasa Indonesia yang bersih & rapi tanpa raw JSON.
 - **Simpan PDF Laporan Lengkap Anti-Terpotong (`lib/pdf-report.ts`)**: Menggunakan *hidden iframe* A4 Landscape sehingga seluruh halaman (Sampul + KPI + Ringkasan Agregat + Daftar Peserta + Tabel Rincian Seluruh Isian Peserta Sesi 0–6) tersimpan utuh ke PDF tanpa terpotong scroll modal.
