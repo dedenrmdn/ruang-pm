@@ -271,11 +271,8 @@ export function ParticipantWorkspace() {
       <div className="container-narrow" style={{ paddingTop: '2.25rem' }}>
         <div className="card stack-lg" style={{ padding: '2rem' }}>
           <div className="stack-sm">
-            <div className="row-between">
+            <div className="row">
               <span className="badge badge-green">Yayasan Penabulu · Ruang Peserta</span>
-              <a href="/fasilitator" className="text-sm" style={{ fontWeight: 600 }}>
-                Masuk Fasilitator →
-              </a>
             </div>
             <h1 style={{ fontSize: '1.9rem', marginTop: '0.25rem' }}>{APP_CONFIG.APP_NAME}</h1>
             <p style={{ fontSize: '1.12rem', fontWeight: 700, color: 'var(--green-primary)', margin: 0 }}>
