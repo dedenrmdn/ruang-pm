@@ -579,14 +579,14 @@ export function FacilitatorDeck() {
                 {currentSlide.sessionId === 'SES_06' && (
                   <div className="callout callout-info row-between no-print">
                     <span className="text-sm">
-                      <strong>Formulir Sesi 6 (Evaluasi Pembelajaran & Komitmen Perbaikan 30 Hari)</strong> tersedia langsung pada slide berikutnya — tekan → atau klik tombol di kanan.
+                      <strong>Formulir Sesi 6 (Komitmen Perbaikan 30 Hari lalu Evaluasi Pembelajaran)</strong> tersedia langsung pada slide berikutnya — tekan → atau klik tombol di kanan.
                     </span>
                     <button
                       type="button"
                       className="btn btn-primary btn-sm"
-                      onClick={() => goToSlide('ex_TRAINING_EVALUATION')}
+                      onClick={() => goToSlide('ex_ACTION_COMMITMENT')}
                     >
-                      Buka Form Evaluasi & Komitmen →
+                      Buka Form Komitmen &amp; Evaluasi →
                     </button>
                   </div>
                 )}
@@ -878,6 +878,46 @@ export function FacilitatorDeck() {
               </div>
             )}
 
+            {/* SLIDE TYPE: GRADUATION (SLIDE PENUTUP KELULUSAN) */}
+            {currentSlide.slideType === 'graduation' && (
+              <div className="stack-lg" style={{ margin: 'auto 0', textAlign: 'center' }}>
+                <div style={{ fontSize: '3.6rem', lineHeight: 1 }}>🎓</div>
+                <div className="row" style={{ justifyContent: 'center' }}>
+                  <span className="badge badge-green">YAYASAN PENABULU · RUANG PM</span>
+                </div>
+                <h1 className="deck-title" style={{ fontSize: 'clamp(2.1rem, 4vw, 3.2rem)', margin: 0 }}>
+                  {currentSlide.title}
+                </h1>
+                {currentSlide.subtitle && (
+                  <p style={{ fontSize: '1.25rem', fontWeight: 700, color: 'var(--green-primary)', margin: 0 }}>
+                    {currentSlide.subtitle}
+                  </p>
+                )}
+                {currentSlide.description && (
+                  <p className="deck-lead" style={{ maxWidth: 760, margin: '0 auto', color: 'var(--text-secondary)' }}>
+                    {currentSlide.description}
+                  </p>
+                )}
+                <div
+                  className="grid-2"
+                  style={{ maxWidth: 820, margin: '0.5rem auto 0', width: '100%', textAlign: 'left' }}
+                >
+                  <div className="card" style={{ background: '#f2f7f4', borderColor: 'var(--green-primary)' }}>
+                    <strong>1. Unduh Modul Materi Lengkap</strong>
+                    <div className="muted text-sm" style={{ marginTop: '0.25rem' }}>
+                      Peserta yang telah menyelesaikan seluruh sesi dapat membuka tab <strong>⬇ Unduh Materi</strong> di perangkat masing-masing untuk menyimpan seluruh penjelasan materi.
+                    </div>
+                  </div>
+                  <div className="card" style={{ background: '#fcf8ec', borderColor: 'var(--yellow-reflection)' }}>
+                    <strong>2. Simpan Ringkasan &amp; Komitmen 30 Hari</strong>
+                    <div className="muted text-sm" style={{ marginTop: '0.25rem' }}>
+                      Buka tab <strong>Komitmen &amp; Ringkasan</strong> untuk mencetak/menyimpan PDF grafik pribadi serta menindaklanjuti komitmen di hari ke-30.
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
             {/* SLIDE TYPE: SESSION SUMMARY */}
             {currentSlide.slideType === 'session_summary' && (
               <div className="stack-lg" style={{ margin: 'auto 0' }}>
@@ -943,7 +983,14 @@ export function FacilitatorDeck() {
           >
             {slides.map((s, idx) => (
               <option key={s.slideId} value={s.slideId}>
-                {idx + 1}. {s.slideType === 'welcome' ? 'Selamat Datang' : s.slideType === 'coffee_break' ? `☕ ${s.title}` : `Sesi ${s.sessionOrder} · ${s.title}`}
+                {idx + 1}.{' '}
+                {s.slideType === 'welcome'
+                  ? 'Selamat Datang'
+                  : s.slideType === 'coffee_break'
+                    ? `☕ ${s.title}`
+                    : s.slideType === 'graduation'
+                      ? `🎓 ${s.title}`
+                      : `Sesi ${s.sessionOrder} · ${s.title}`}
               </option>
             ))}
           </select>

@@ -546,7 +546,33 @@ ${bodyHtml}
         {/* TAB 1: LATIHAN AKTIF (FOKUS LIVE) */}
         {activeTab === 'live' && (
           <div className="stack-md">
-            {liveData?.live?.activeSlideId?.startsWith('break_') ? (
+            {liveData?.live?.activeSlideId === 'graduation' ? (
+              <div className="card stack-md" style={{ textAlign: 'center', padding: '3rem 1.5rem', background: '#f2f7f4', borderColor: 'var(--green-primary)' }}>
+                <div style={{ fontSize: '3rem' }}>🎓</div>
+                <span className="badge badge-green" style={{ alignSelf: 'center' }}>YAYASAN PENABULU · RUANG PM</span>
+                <h2 style={{ margin: 0, fontSize: '1.75rem' }}>Selamat! Anda Telah Lulus Project Management Training</h2>
+                <p className="muted" style={{ maxWidth: 540, margin: '0 auto' }}>
+                  Terima kasih atas partisipasi aktif Anda dalam pelatihan RUANG PM. Simpan ringkasan analisis pribadi, komitmen 30 hari, serta modul materi lengkap Anda di bawah ini.
+                </p>
+                <div className="row" style={{ justifyContent: 'center', marginTop: '0.5rem' }}>
+                  {liveData?.canDownloadMaterials && (
+                    <button type="button" className="btn btn-primary" onClick={() => setActiveTab('materials')}>
+                      ⬇ Unduh Modul Materi Lengkap
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    onClick={() => {
+                      setActiveTab('report');
+                      loadReportAndCommitments();
+                    }}
+                  >
+                    Lihat Komitmen &amp; Ringkasan Pribadi
+                  </button>
+                </div>
+              </div>
+            ) : liveData?.live?.activeSlideId?.startsWith('break_') ? (
               <div className="card stack-md" style={{ textAlign: 'center', padding: '3rem 1.5rem', background: '#fcf8ec', borderColor: 'var(--yellow-reflection)' }}>
                 <div style={{ fontSize: '2.6rem' }}>☕</div>
                 <h2 style={{ margin: 0 }}>Coffee Break — Istirahat 10 Menit</h2>

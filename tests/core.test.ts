@@ -91,6 +91,13 @@ test('Materi QUILL (BVA) & TILIK (Keluaran/Hasil + Tracking Budget + Analisis) d
 
   const riskGuideSlide = MATERIALS.find((m) => m.materialId === 'MAT_S4_03');
   assert.ok(riskGuideSlide && riskGuideSlide.title.includes('Matriks Risiko 5×5'));
+
+  const slides = buildDeckSlides(true);
+  const comIdx = slides.findIndex((s) => s.slideId === 'ex_ACTION_COMMITMENT');
+  const evalIdx = slides.findIndex((s) => s.slideId === 'ex_TRAINING_EVALUATION');
+  assert.ok(comIdx > 0 && evalIdx === comIdx + 1);
+  assert.equal(slides[slides.length - 1].slideId, 'graduation');
+  assert.equal(slides[slides.length - 1].slideType, 'graduation');
 });
 
 test('Sesi 1: Latihan "Haruskah Saya Mengerjakan Ini?" muncul tepat setelah Slide 8 (intro_SES_01) dengan 4 opsi MECE', () => {

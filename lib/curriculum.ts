@@ -1289,9 +1289,37 @@ export const EXERCISES: ExerciseDef[] = [
     },
   },
   {
-    exerciseId: 'TRAINING_EVALUATION',
+    exerciseId: 'ACTION_COMMITMENT',
     sessionId: 'SES_06',
     exerciseOrder: 1,
+    exerciseTitle: 'Komitmen Perbaikan 30 Hari',
+    exerciseType: 'commitment_form',
+    responseScope: 'individual',
+    instructions: 'Susun komitmen perbaikan 30 hari Anda menggunakan kerangka HENTIKAN, PERBAIKI, MULAI, dan DUKUNGAN. Komitmen ini dapat dicetak dan diperbarui kembali status pelaksanaannya.',
+    analysisRuleId: 'COMMITMENT_RULE',
+    privacyLevel: 'private',
+    isRequired: true,
+    defaultTimerMinutes: 5,
+    configuration: {
+      types: [
+        { id: 'HENTIKAN', label: 'HENTIKAN', subtitle: 'Praktik yang tidak lagi akan saya lakukan' },
+        { id: 'PERBAIKI', label: 'PERBAIKI', subtitle: 'Praktik yang perlu saya tingkatkan' },
+        { id: 'MULAI', label: 'MULAI', subtitle: 'Praktik baru yang akan saya terapkan' },
+        { id: 'DUKUNGAN', label: 'DUKUNGAN', subtitle: 'Dukungan organisasi yang saya butuhkan' },
+      ],
+      followUpStatuses: [
+        { id: 'belum_dimulai', label: 'Belum dimulai' },
+        { id: 'sedang_dilakukan', label: 'Sedang dilakukan' },
+        { id: 'selesai', label: 'Selesai' },
+        { id: 'tertunda', label: 'Tertunda' },
+        { id: 'tidak_lagi_relevan', label: 'Tidak lagi relevan' },
+      ],
+    },
+  },
+  {
+    exerciseId: 'TRAINING_EVALUATION',
+    sessionId: 'SES_06',
+    exerciseOrder: 2,
     exerciseTitle: 'Evaluasi Pembelajaran',
     exerciseType: 'rating_scale',
     responseScope: 'individual',
@@ -1314,34 +1342,6 @@ export const EXERCISES: ExerciseDef[] = [
         { id: 'key_learning', label: 'Pembelajaran paling penting hari ini', required: true },
         { id: 'need_strengthening', label: 'Materi yang masih membutuhkan penguatan', required: false },
         { id: 'suggestions', label: 'Saran pengembangan pelatihan berikutnya', required: false },
-      ],
-    },
-  },
-  {
-    exerciseId: 'ACTION_COMMITMENT',
-    sessionId: 'SES_06',
-    exerciseOrder: 2,
-    exerciseTitle: 'Komitmen Perbaikan 30 Hari',
-    exerciseType: 'commitment_form',
-    responseScope: 'individual',
-    instructions: 'Susun komitmen perbaikan 30 hari Anda menggunakan kerangka HENTIKAN, PERBAIKI, MULAI, dan DUKUNGAN. Komitmen ini dapat dicetak dan diperbarui kembali status pelaksanaannya.',
-    analysisRuleId: 'COMMITMENT_RULE',
-    privacyLevel: 'private',
-    isRequired: true,
-    defaultTimerMinutes: 5,
-    configuration: {
-      types: [
-        { id: 'HENTIKAN', label: 'HENTIKAN', subtitle: 'Praktik yang tidak lagi akan saya lakukan' },
-        { id: 'PERBAIKI', label: 'PERBAIKI', subtitle: 'Praktik yang perlu saya tingkatkan' },
-        { id: 'MULAI', label: 'MULAI', subtitle: 'Praktik baru yang akan saya terapkan' },
-        { id: 'DUKUNGAN', label: 'DUKUNGAN', subtitle: 'Dukungan organisasi yang saya butuhkan' },
-      ],
-      followUpStatuses: [
-        { id: 'belum_dimulai', label: 'Belum dimulai' },
-        { id: 'sedang_dilakukan', label: 'Sedang dilakukan' },
-        { id: 'selesai', label: 'Selesai' },
-        { id: 'tertunda', label: 'Tertunda' },
-        { id: 'tidak_lagi_relevan', label: 'Tidak lagi relevan' },
       ],
     },
   },
@@ -1566,6 +1566,20 @@ export function buildDeckSlides(includeFacilitatorNotes = true): DeckSlide[] {
       });
     }
   }
+
+  // Slide penutup kelulusan pelatihan
+  slides.push({
+    slideId: 'graduation',
+    slideIndex: slides.length,
+    slideType: 'graduation',
+    sessionId: 'SES_06',
+    sessionOrder: 7,
+    sessionTitle: 'Penutupan & Kelulusan',
+    title: 'Selamat! Anda Telah Lulus Project Management Training',
+    subtitle: 'Dari Menjalankan Kegiatan Menuju Mengelola Proyek — Yayasan Penabulu.',
+    description:
+      'Terima kasih atas refleksi, kejujuran, dan partisipasi aktif Anda sepanjang enam jam pembelajaran RUANG PM. Mari bawa pulang komitmen 30 hari, kejelasan RACI, dan kebiasaan membaca kesehatan proyek ke praktik kerja sehari-hari.',
+  });
 
   return slides;
 }

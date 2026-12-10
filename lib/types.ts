@@ -93,7 +93,7 @@ export interface ExerciseDef {
 export interface DeckSlide {
   slideId: string;
   slideIndex: number;
-  slideType: 'welcome' | 'session_intro' | 'material' | 'exercise' | 'session_summary' | 'coffee_break';
+  slideType: 'welcome' | 'session_intro' | 'material' | 'exercise' | 'session_summary' | 'coffee_break' | 'graduation';
   sessionId: string;
   sessionOrder: number;
   sessionTitle: string;
