@@ -1,0 +1,324 @@
+<script>
+/**
+ * Charts.html — Pustaka visualisasi SVG murni (zero external dependency, responsif,
+ * kompatibel penuh Google Apps Script HtmlService & mode cetak, dilengkapi tabel teks aksesibel).
+ */
+window.Charts = {
+  PALETTE: ['#244C40', '#397B69', '#789BBF', '#D4A052', '#C94B4B', '#5A8E7D', '#93A89E', '#4F6D8A'],
+
+  _accessibleTable: function(headers, rows, caption) {
+    var html = '<details style="margin-top:10px;font-size:0.86rem;">' +
+      '<summary style="cursor:pointer;color:var(--text-secondary);font-weight:600;">Lihat data tabel (aksesibilitas)</summary>' +
+      '<div class="table-wrap"><table class="data-table">' +
+      (caption ? '<caption class="sr-only">' + UI.escapeHtml(caption) + '</caption>' : '') +
+      '<thead><tr>' + headers.map(function(h) { return '<th>' + UI.escapeHtml(h) + '</th>'; }).join('') + '</tr></thead><tbody>';
+    for (var i = 0; i < rows.length; i++) {
+      html += '<tr>' + rows[i].map(function(c) { return '<td>' + UI.escapeHtml(c) + '</td>'; }).join('') + '</tr>';
+    }
+    html += '</tbody></table></div></details>';
+    return html;
+  },
+
+  /**
+   * Grafik Donat SVG (mis. 3 kategori alokasi waktu).
+   */
+  renderDonut: function(items, opts) {
+    var o = opts || {};
+    var size = o.size || 240;
+    var strokeW = o.strokeWidth || 40;
+    var r = (size - strokeW) / 2;
+    var cx = size / 2;
+    var cy = size / 2;
+    var circ = 2 * Math.PI * r;
+    var total = items.reduce(function(acc, it) { return acc + Math.max(0, Number(it.value) || 0); }, 0);
+
+    var svg = '<svg viewBox="0 0 ' + size + ' ' + size + '" width="' + size + '" height="' + size + '" role="img" aria-label="' + UI.escapeHtml(o.title || 'Grafik donat') + '">';
+    svg += '<circle cx="' + cx + '" cy="' + cy + '" r="' + r + '" fill="none" stroke="#E7ECE9" stroke-width="' + strokeW + '"></circle>';
+
+    var offset = 0;
+    for (var i = 0; i < items.length; i++) {
+      var val = Math.max(0, Number(items[i].value) || 0);
+      var pct = total > 0 ? val / total : 0;
+      var dash = pct * circ;
+      var color = items[i].color || this.PALETTE[i % this.PALETTE.length];
+      if (dash > 0.01) {
+        svg += '<circle cx="' + cx + '" cy="' + cy + '" r="' + r + '" fill="none" stroke="' + color + '" stroke-width="' + strokeW + '" ' +
+          'stroke-dasharray="' + dash.toFixed(2) + ' ' + circ.toFixed(2) + '" ' +
+          'stroke-dashoffset="' + (-offset).toFixed(2) + '" transform="rotate(-90 ' + cx + ' ' + cy + ')"></circle>';
+      }
+      offset += dash;
+    }
+
+    if (o.centerLabel) {
+      svg += '<text x="' + cx + '" y="' + (cy - 4) + '" text-anchor="middle" font-size="20" font-weight="800" fill="#244C40">' + UI.escapeHtml(o.centerLabel) + '</text>';
+      if (o.centerSub) {
+        svg += '<text x="' + cx + '" y="' + (cy + 16) + '" text-anchor="middle" font-size="11" fill="#66756E">' + UI.escapeHtml(o.centerSub) + '</text>';
+      }
+    }
+    svg += '</svg>';
+
+    var legend = '<div class="chart-legend">' + items.map(function(it, idx) {
+      var c = it.color || Charts.PALETTE[idx % Charts.PALETTE.length];
+      return '<span class="legend-item"><span class="legend-swatch" style="background:' + c + '"></span>' +
+        '<span>' + UI.escapeHtml(it.label) + ': <strong>' + UI.escapeHtml(it.value) + (o.unit || '%') + '</strong></span></span>';
+    }).join('') + '</div>';
+
+    var table = this._accessibleTable(
+      ['Kategori', 'Nilai'],
+      items.map(function(it) { return [it.label, String(it.value) + (o.unit || '%')]; }),
+      o.title || 'Data Grafik Donat'
+    );
+
+    return '<div class="chart-card">' +
+      (o.title ? '<h4 style="margin-bottom:10px;">' + UI.escapeHtml(o.title) + '</h4>' : '') +
+      '<div class="chart-svg-wrap">' + svg + '</div>' +
+      legend + table + '</div>';
+  },
+
+  /**
+   * Grafik Batang Bertumpuk Horizontal (3 Kategori Waktu).
+   */
+  renderStackedBar: function(items, opts) {
+    var o = opts || {};
+    var total = items.reduce(function(acc, it) { return acc + Math.max(0, Number(it.value) || 0); }, 0) || 100;
+    var barHtml = '<div style="display:flex;width:100%;height:34px;border-radius:8px;overflow:hidden;background:#E7ECE9;margin:10px 0;" role="img" aria-label="' + UI.escapeHtml(o.title || 'Grafik batang bertumpuk') + '">';
+    for (var i = 0; i < items.length; i++) {
+      var v = Math.max(0, Number(items[i].value) || 0);
+      var w = (v / total) * 100;
+      var color = items[i].color || this.PALETTE[i % this.PALETTE.length];
+      if (w > 0) {
+        barHtml += '<div style="width:' + w.toFixed(1) + '%;background:' + color + ';color:#fff;font-size:0.82rem;font-weight:700;display:flex;align-items:center;justify-content:center;overflow:hidden;white-space:nowrap;" title="' + UI.escapeHtml(items[i].label + ': ' + v + '%') + '">' +
+          (w >= 9 ? UI.escapeHtml(v + '%') : '') + '</div>';
+      }
+    }
+    barHtml += '</div>';
+
+    var legend = '<div class="chart-legend">' + items.map(function(it, idx) {
+      var c = it.color || Charts.PALETTE[idx % Charts.PALETTE.length];
+      return '<span class="legend-item"><span class="legend-swatch" style="background:' + c + '"></span>' +
+        UI.escapeHtml(it.label) + ': <strong>' + UI.escapeHtml(it.value) + '%</strong></span>';
+    }).join('') + '</div>';
+
+    return '<div class="chart-card">' +
+      (o.title ? '<h4 style="margin-bottom:6px;">' + UI.escapeHtml(o.title) + '</h4>' : '') +
+      barHtml + legend + '</div>';
+  },
+
+  /**
+   * Grafik Batang Horizontal Responsif.
+   */
+  renderHorizontalBars: function(items, opts) {
+    var o = opts || {};
+    var maxVal = o.max || Math.max(1, Math.max.apply(null, items.map(function(i) { return Number(i.value) || 0; })));
+    var unit = o.unit !== undefined ? o.unit : '%';
+    var html = '<div class="chart-card">' + (o.title ? '<h4 style="margin-bottom:12px;">' + UI.escapeHtml(o.title) + '</h4>' : '');
+
+    for (var i = 0; i < items.length; i++) {
+      var it = items[i];
+      var val = Number(it.value) || 0;
+      var w = Math.min(100, Math.max(0, (val / maxVal) * 100));
+      var color = it.color || this.PALETTE[i % this.PALETTE.length];
+      html += '<div style="margin-bottom:10px;">' +
+        '<div style="display:flex;justify-content:space-between;gap:10px;font-size:0.9rem;margin-bottom:4px;">' +
+          '<span>' + UI.escapeHtml(it.label) + '</span>' +
+          '<strong>' + UI.escapeHtml(val) + UI.escapeHtml(unit) + (it.sub ? ' <span style="color:var(--text-secondary);font-weight:400;">' + UI.escapeHtml(it.sub) + '</span>' : '') + '</strong>' +
+        '</div>' +
+        '<div style="width:100%;height:12px;background:#EBF0ED;border-radius:999px;overflow:hidden;">' +
+          '<div style="width:' + w.toFixed(1) + '%;height:100%;background:' + color + ';border-radius:999px;"></div>' +
+        '</div>' +
+      '</div>';
+    }
+
+    html += this._accessibleTable(
+      ['Aspek', 'Nilai'],
+      items.map(function(it) { return [it.label, String(it.value) + unit]; }),
+      o.title || 'Data Grafik Batang'
+    );
+    html += '</div>';
+    return html;
+  },
+
+  /**
+   * Grafik Batang Perbandingan Target vs Realisasi (Sesi 3 Simulator Kesehatan Proyek).
+   */
+  renderGroupedBar: function(metrics, opts) {
+    var o = opts || {};
+    var html = '<div class="chart-card">' + (o.title ? '<h4 style="margin-bottom:10px;">' + UI.escapeHtml(o.title) + '</h4>' : '');
+    html += '<div class="chart-legend" style="margin-top:0;margin-bottom:14px;">' +
+      '<span class="legend-item"><span class="legend-swatch" style="background:#789BBF"></span> Target periode berjalan</span>' +
+      '<span class="legend-item"><span class="legend-swatch" style="background:#244C40"></span> Realisasi saat ini</span>' +
+    '</div>';
+
+    for (var i = 0; i < metrics.length; i++) {
+      var m = metrics[i];
+      var diff = m.actualPct - m.targetPct;
+      var diffStr = (diff >= 0 ? '+' : '') + diff + ' poin';
+      var actualColor = (m.id === 'budget' && diff > 10) || (m.id !== 'budget' && diff < -10) ? '#C94B4B' : '#244C40';
+      html += '<div style="margin-bottom:14px;">' +
+        '<div style="display:flex;justify-content:space-between;gap:8px;font-size:0.92rem;font-weight:600;margin-bottom:5px;">' +
+          '<span>' + UI.escapeHtml(m.label) + '</span>' +
+          '<span style="color:var(--text-secondary);">Target ' + m.targetPct + '% · Realisasi <strong style="color:' + actualColor + '">' + m.actualPct + '%</strong> (' + diffStr + ')</span>' +
+        '</div>' +
+        '<div style="display:flex;flex-direction:column;gap:4px;">' +
+          '<div style="width:100%;height:10px;background:#EDF1EE;border-radius:999px;overflow:hidden;"><div style="width:' + Math.min(100, m.targetPct) + '%;height:100%;background:#789BBF;border-radius:999px;"></div></div>' +
+          '<div style="width:100%;height:12px;background:#EDF1EE;border-radius:999px;overflow:hidden;"><div style="width:' + Math.min(100, m.actualPct) + '%;height:100%;background:' + actualColor + ';border-radius:999px;"></div></div>' +
+        '</div>' +
+      '</div>';
+    }
+
+    html += this._accessibleTable(
+      ['Aspek', 'Target Periode Berjalan', 'Realisasi', 'Deviasi (Poin %)'],
+      metrics.map(function(m) { return [m.label, m.targetPct + '%', m.actualPct + '%', (m.actualPct - m.targetPct >= 0 ? '+' : '') + (m.actualPct - m.targetPct)]; }),
+      o.title || 'Perbandingan Target dan Realisasi'
+    );
+    html += '</div>';
+    return html;
+  },
+
+  /**
+   * Grafik Radar SVG (8 Dimensi Kapasitas / 8 Dimensi Kesiapan Instrumen).
+   */
+  renderRadar: function(items, opts) {
+    var o = opts || {};
+    var maxVal = o.max || 5;
+    var w = 440;
+    var h = 340;
+    var cx = w / 2;
+    var cy = h / 2;
+    var radius = 112;
+    var n = items.length || 1;
+    var levels = o.levels || 5;
+
+    var pointAt = function(index, ratio) {
+      var angle = (Math.PI * 2 * index) / n - Math.PI / 2;
+      return {
+        x: cx + Math.cos(angle) * radius * ratio,
+        y: cy + Math.sin(angle) * radius * ratio
+      };
+    };
+
+    var svg = '<svg viewBox="0 0 ' + w + ' ' + h + '" width="440" height="340" role="img" aria-label="' + UI.escapeHtml(o.title || 'Grafik radar') + '">';
+
+    // Grid poligon
+    for (var lv = 1; lv <= levels; lv++) {
+      var ratio = lv / levels;
+      var pts = [];
+      for (var i = 0; i < n; i++) {
+        var p = pointAt(i, ratio);
+        pts.push(p.x.toFixed(1) + ',' + p.y.toFixed(1));
+      }
+      svg += '<polygon points="' + pts.join(' ') + '" fill="none" stroke="#DDE4DF" stroke-width="1"></polygon>';
+    }
+
+    // Sumbu & label
+    var dataPts = [];
+    for (var i = 0; i < n; i++) {
+      var end = pointAt(i, 1);
+      svg += '<line x1="' + cx + '" y1="' + cy + '" x2="' + end.x.toFixed(1) + '" y2="' + end.y.toFixed(1) + '" stroke="#DDE4DF" stroke-width="1"></line>';
+      var val = items[i].value === null || items[i].value === undefined ? 0 : Number(items[i].value);
+      var dp = pointAt(i, Math.min(1, Math.max(0, val / maxVal)));
+      dataPts.push(dp);
+
+      var lp = pointAt(i, 1.24);
+      var anchor = Math.abs(lp.x - cx) < 12 ? 'middle' : (lp.x > cx ? 'start' : 'end');
+      var shortLabel = items[i].label.length > 22 ? items[i].label.slice(0, 21) + '…' : items[i].label;
+      svg += '<text x="' + lp.x.toFixed(1) + '" y="' + lp.y.toFixed(1) + '" text-anchor="' + anchor + '" font-size="10.5" font-weight="600" fill="#25332D">' + UI.escapeHtml(shortLabel) + '</text>';
+    }
+
+    // Area nilai
+    var polyStr = dataPts.map(function(p) { return p.x.toFixed(1) + ',' + p.y.toFixed(1); }).join(' ');
+    svg += '<polygon points="' + polyStr + '" fill="rgba(57, 123, 105, 0.28)" stroke="#244C40" stroke-width="2.5"></polygon>';
+    for (var i = 0; i < dataPts.length; i++) {
+      svg += '<circle cx="' + dataPts[i].x.toFixed(1) + '" cy="' + dataPts[i].y.toFixed(1) + '" r="4.5" fill="#244C40"></circle>';
+    }
+    svg += '</svg>';
+
+    var unit = o.unit || ('/' + maxVal);
+    var table = this._accessibleTable(
+      ['Dimensi', 'Skor'],
+      items.map(function(it) { return [it.label, (it.value === null ? 'N/A' : String(it.value) + unit)]; }),
+      o.title || 'Data Grafik Radar'
+    );
+
+    return '<div class="chart-card">' +
+      (o.title ? '<h4 style="margin-bottom:8px;">' + UI.escapeHtml(o.title) + '</h4>' : '') +
+      '<div class="chart-svg-wrap">' + svg + '</div>' + table + '</div>';
+  },
+
+  /**
+   * Matriks Risiko 5×5 SVG menampilkan posisi risiko sebelum (A) dan sesudah mitigasi (B).
+   */
+  renderRiskMatrix5x5: function(risks, thresholds, title) {
+    var t = thresholds || { lowMax: 4, mediumMax: 14, highMin: 15 };
+    var cell = 56;
+    var padL = 62;
+    var padT = 18;
+    var w = padL + cell * 5 + 24;
+    var h = padT + cell * 5 + 56;
+
+    var cellColor = function(score) {
+      if (score <= t.lowMax) return '#DCEBE1';
+      if (score <= t.mediumMax) return '#F7E7C4';
+      return '#F4CCCC';
+    };
+
+    var svg = '<svg viewBox="0 0 ' + w + ' ' + h + '" width="' + w + '" height="' + h + '" role="img" aria-label="' + UI.escapeHtml(title || 'Matriks risiko 5 kali 5') + '">';
+
+    // Baris Kemungkinan (5 di atas ke 1 di bawah), Kolom Dampak (1 kiri ke 5 kanan)
+    for (var p = 5; p >= 1; p--) {
+      var rowIdx = 5 - p;
+      var y = padT + rowIdx * cell;
+      svg += '<text x="' + (padL - 10) + '" y="' + (y + cell / 2 + 4) + '" text-anchor="end" font-size="11" font-weight="700" fill="#25332D">K' + p + '</text>';
+      for (var imp = 1; imp <= 5; imp++) {
+        var colIdx = imp - 1;
+        var x = padL + colIdx * cell;
+        var score = p * imp;
+        svg += '<rect x="' + x + '" y="' + y + '" width="' + cell + '" height="' + cell + '" fill="' + cellColor(score) + '" stroke="#FFFFFF" stroke-width="2" rx="4"></rect>';
+        svg += '<text x="' + (x + cell - 6) + '" y="' + (y + 15) + '" text-anchor="end" font-size="10" fill="#66756E">' + score + '</text>';
+      }
+    }
+
+    for (var imp = 1; imp <= 5; imp++) {
+      var x = padL + (imp - 1) * cell + cell / 2;
+      svg += '<text x="' + x + '" y="' + (padT + 5 * cell + 18) + '" text-anchor="middle" font-size="11" font-weight="700" fill="#25332D">D' + imp + '</text>';
+    }
+    svg += '<text x="' + (padL + 2.5 * cell) + '" y="' + (h - 10) + '" text-anchor="middle" font-size="11" font-weight="700" fill="#66756E">Dampak (1–5) →</text>';
+    svg += '<text x="16" y="' + (padT + 2.5 * cell) + '" text-anchor="middle" font-size="11" font-weight="700" fill="#66756E" transform="rotate(-90 16 ' + (padT + 2.5 * cell) + ')">Kemungkinan (1–5) →</text>';
+
+    // Plot titik risiko sebelum & sesudah mitigasi
+    var coord = function(prob, imp) {
+      return {
+        x: padL + (imp - 1) * cell + cell / 2,
+        y: padT + (5 - prob) * cell + cell / 2
+      };
+    };
+
+    var list = risks || [];
+    for (var i = 0; i < list.length; i++) {
+      var rk = list[i];
+      var c1 = coord(rk.probBefore, rk.impactBefore);
+      var c2 = coord(rk.probAfter, rk.impactAfter);
+      // Sedikit offset jika posisi sama
+      var dx = c1.x === c2.x && c1.y === c2.y ? 10 : 0;
+      svg += '<line x1="' + (c1.x - dx) + '" y1="' + c1.y + '" x2="' + (c2.x + dx) + '" y2="' + c2.y + '" stroke="#244C40" stroke-width="2" stroke-dasharray="4 3"></line>';
+      svg += '<circle cx="' + (c1.x - dx) + '" cy="' + c1.y + '" r="11" fill="#C94B4B" stroke="#fff" stroke-width="2"></circle>';
+      svg += '<text x="' + (c1.x - dx) + '" y="' + (c1.y + 4) + '" text-anchor="middle" font-size="10" font-weight="700" fill="#fff">A' + (i + 1) + '</text>';
+      svg += '<circle cx="' + (c2.x + dx) + '" cy="' + c2.y + '" r="11" fill="#244C40" stroke="#fff" stroke-width="2"></circle>';
+      svg += '<text x="' + (c2.x + dx) + '" y="' + (c2.y + 4) + '" text-anchor="middle" font-size="10" font-weight="700" fill="#fff">B' + (i + 1) + '</text>';
+    }
+    svg += '</svg>';
+
+    var legend = '<div class="chart-legend">' +
+      '<span class="legend-item"><span class="legend-swatch" style="background:#C94B4B;border-radius:50%;"></span> A = Risiko Awal</span>' +
+      '<span class="legend-item"><span class="legend-swatch" style="background:#244C40;border-radius:50%;"></span> B = Risiko Setelah Mitigasi</span>' +
+      '<span class="legend-item"><span class="legend-swatch" style="background:#DCEBE1"></span> Rendah (1–' + t.lowMax + ')</span>' +
+      '<span class="legend-item"><span class="legend-swatch" style="background:#F7E7C4"></span> Sedang (' + (t.lowMax + 1) + '–' + t.mediumMax + ')</span>' +
+      '<span class="legend-item"><span class="legend-swatch" style="background:#F4CCCC"></span> Tinggi (' + t.highMin + '–25)</span>' +
+    '</div>';
+
+    return '<div class="chart-card">' +
+      (title ? '<h4 style="margin-bottom:8px;">' + UI.escapeHtml(title) + '</h4>' : '') +
+      '<div class="chart-svg-wrap">' + svg + '</div>' + legend + '</div>';
+  }
+};
+</script>

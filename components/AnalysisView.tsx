@@ -1,0 +1,591 @@
+'use client';
+
+import {
+  DonutChart,
+  GroupHealthMatrix,
+  HorizontalBarChart,
+  RadarChart,
+  RiskMatrix5x5,
+  StackedThreeBar,
+} from './Charts';
+
+export function IndividualAnalysisView({
+  exerciseId,
+  analysis,
+}: {
+  exerciseId: string;
+  analysis: Record<string, any> | null | undefined;
+}) {
+  if (!analysis || Object.keys(analysis).length === 0) return null;
+
+  return (
+    <div className="card stack-md" style={{ borderColor: 'var(--green-primary)', background: '#fbfdfb' }}>
+      <div className="row-between">
+        <h3 style={{ margin: 0 }}>Hasil Analisis Pribadi Otomatis</h3>
+        <span className="badge badge-green">Dihitung Deterministik</span>
+      </div>
+
+      {exerciseId === 'TIME_ALLOCATION' && analysis.threeCategories && (
+        <div className="stack-md">
+          <div className="grid-3">
+            <div className="card" style={{ padding: '0.85rem' }}>
+              <div className="muted text-sm">Pelaksanaan & Administrasi</div>
+              <div style={{ fontSize: '1.75rem', fontWeight: 800, color: '#D4A052' }}>
+                {analysis.threeCategories.A.value}%
+              </div>
+            </div>
+            <div className="card" style={{ padding: '0.85rem' }}>
+              <div className="muted text-sm">Koordinasi Eksternal</div>
+              <div style={{ fontSize: '1.75rem', fontWeight: 800, color: '#789BBF' }}>
+                {analysis.threeCategories.B.value}%
+              </div>
+            </div>
+            <div className="card" style={{ padding: '0.85rem' }}>
+              <div className="muted text-sm">Fungsi Manajerial Lainnya</div>
+              <div style={{ fontSize: '1.75rem', fontWeight: 800, color: '#397B69' }}>
+                {analysis.threeCategories.C.value}%
+              </div>
+            </div>
+          </div>
+
+          <DonutChart
+            centerValue="100%"
+            centerLabel="Alokasi Waktu"
+            segments={[
+              { label: 'Pelaksanaan & Administrasi', value: analysis.threeCategories.A.value, color: '#D4A052' },
+              { label: 'Koordinasi Eksternal', value: analysis.threeCategories.B.value, color: '#789BBF' },
+              { label: 'Fungsi Manajerial Lainnya', value: analysis.threeCategories.C.value, color: '#397B69' },
+            ]}
+          />
+
+          <StackedThreeBar
+            segments={[
+              { label: 'Pelaksanaan & Admin', value: analysis.threeCategories.A.value, color: '#D4A052' },
+              { label: 'Koordinasi', value: analysis.threeCategories.B.value, color: '#789BBF' },
+              { label: 'Manajerial', value: analysis.threeCategories.C.value, color: '#397B69' },
+            ]}
+          />
+
+          {Array.isArray(analysis.categories) && (
+            <HorizontalBarChart
+              items={analysis.categories.map((c: any) => ({
+                label: c.label,
+                value: c.value,
+                color: c.group === 'A' ? '#D4A052' : c.group === 'B' ? '#789BBF' : '#397B69',
+              }))}
+            />
+          )}
+
+          {analysis.externalCoordinationNote && (
+            <div className="callout callout-info text-sm">{analysis.externalCoordinationNote}</div>
+          )}
+        </div>
+      )}
+
+      {exerciseId === 'CAPACITY_SELF_ASSESSMENT' && Array.isArray(analysis.dimensions) && (
+        <div className="stack-md">
+          <div className="row">
+            <span className="badge badge-green">Rata-rata: {analysis.average} / 5</span>
+            {analysis.highestDimensions?.length > 0 && (
+              <span className="badge badge-blue">
+                Tertinggi: {analysis.highestDimensions.map((d: any) => d.label).join(', ')}
+              </span>
+            )}
+          </div>
+          <RadarChart axes={analysis.dimensions.map((d: any) => ({ label: d.label, value: d.score }))} maxValue={5} />
+        </div>
+      )}
+
+      {exerciseId === 'PROJECT_READINESS_CHECK' && (
+        <div className="stack-md">
+          <div className="row-between">
+            <div>
+              <div className="muted text-sm">Skor Kelengkapan Instrumen (indikator N/A dikeluarkan dari penyebut)</div>
+              <div style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--green-dark)' }}>
+                {analysis.calculable ? `${analysis.overallPercentage}%` : 'Tidak dapat dihitung (seluruh indikator N/A)'}
+              </div>
+            </div>
+            <span className="badge badge-gray">
+              {analysis.totalRelevant} indikator relevan · {analysis.totalNotApplicable} N/A
+            </span>
+          </div>
+
+          {Array.isArray(analysis.dimensionScores) && analysis.calculable && (
+            <RadarChart
+              axes={analysis.dimensionScores
+                .filter((d: any) => d.percentage !== null)
+                .map((d: any) => ({ label: d.label, value: d.percentage }))}
+              maxValue={100}
+            />
+          )}
+
+          <div className="grid-3">
+            <div className="card" style={{ padding: '0.85rem', background: '#fdf5f5' }}>
+              <strong style={{ color: '#8c2323' }}>Belum Tersedia ({analysis.notAvailable?.length || 0})</strong>
+              <ul className="text-sm" style={{ paddingLeft: '1.1rem', margin: '0.4rem 0 0' }}>
+                {(analysis.notAvailable || []).map((x: any, i: number) => (
+                  <li key={i}>{typeof x === 'string' ? x : x.label}</li>
+                ))}
+              </ul>
+            </div>
+            <div className="card" style={{ padding: '0.85rem', background: '#fcf8ec' }}>
+              <strong style={{ color: '#7a5417' }}>Belum Konsisten ({analysis.inconsistent?.length || 0})</strong>
+              <ul className="text-sm" style={{ paddingLeft: '1.1rem', margin: '0.4rem 0 0' }}>
+                {(analysis.inconsistent || []).map((x: any, i: number) => (
+                  <li key={i}>{typeof x === 'string' ? x : x.label}</li>
+                ))}
+              </ul>
+            </div>
+            <div className="card" style={{ padding: '0.85rem', background: '#f2f8f4' }}>
+              <strong style={{ color: '#244C40' }}>Sudah Baik ({analysis.wellUsed?.length || 0})</strong>
+              <ul className="text-sm" style={{ paddingLeft: '1.1rem', margin: '0.4rem 0 0' }}>
+                {(analysis.wellUsed || []).map((x: any, i: number) => (
+                  <li key={i}>{typeof x === 'string' ? x : x.label}</li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {exerciseId === 'RISK_MATRIX' && Array.isArray(analysis.risks) && (
+        <div className="stack-md">
+          {analysis.risks.map((r: any, idx: number) => (
+            <div key={idx} className="card stack-sm">
+              <div className="row-between">
+                <strong>
+                  Risiko #{idx + 1}: {r.description}
+                </strong>
+                <span className={`badge ${r.increasedWarning ? 'badge-red' : 'badge-green'}`}>
+                  Skor {r.scoreBefore} ({r.categoryBefore?.label}) → {r.scoreAfter} ({r.categoryAfter?.label})
+                </span>
+              </div>
+              {r.increasedWarning && (
+                <div className="callout callout-warning text-sm">
+                  {r.increaseWarningMessage || 'Perhatian: Skor risiko setelah mitigasi meningkat. Pastikan penjelasan alasan telah dicatat.'}
+                </div>
+              )}
+              <RiskMatrix5x5
+                likelihoodBefore={r.probBefore}
+                impactBefore={r.impactBefore}
+                likelihoodAfter={r.probAfter}
+                impactAfter={r.impactAfter}
+              />
+            </div>
+          ))}
+        </div>
+      )}
+
+      {exerciseId === 'DECISION_SIMULATOR' && Array.isArray(analysis.completedScenarios) && (
+        <div className="stack-sm">
+          {analysis.completedScenarios.map((sc: any, i: number) => (
+            <div key={i} className="callout callout-info text-sm">
+              <strong>{sc.title}</strong>
+              <div>Tahap 1: {sc.stage1ChoiceLabel}</div>
+              <div>Tahap 2: {sc.stage2ChoiceLabel}</div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {analysis.narrative && <div className="callout">{analysis.narrative}</div>}
+
+      {Array.isArray(analysis.reflectionQuestions) && analysis.reflectionQuestions.length > 0 && (
+        <div>
+          <strong style={{ color: 'var(--green-dark)' }}>Pertanyaan Refleksi Pribadi:</strong>
+          <ul style={{ margin: '0.4rem 0 0', paddingLeft: '1.25rem' }}>
+            {analysis.reflectionQuestions.map((q: string, idx: number) => (
+              <li key={idx}>{q}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {analysis.limitation && <div className="muted text-sm">Catatan interpretasi: {analysis.limitation}</div>}
+    </div>
+  );
+}
+
+export function AggregateAnalysisView({
+  exerciseId,
+  aggregate,
+  facilitatorDiscussion,
+  compact = false,
+}: {
+  exerciseId: string;
+  aggregate: Record<string, any> | null | undefined;
+  facilitatorDiscussion?: string[] | null;
+  compact?: boolean;
+}) {
+  if (!aggregate) {
+    return (
+      <div className="callout callout-info">
+        Menunggu jawaban peserta...
+      </div>
+    );
+  }
+
+  if (aggregate.validCount === 0) {
+    return (
+      <div className="callout callout-info">
+        <strong>Menunggu jawaban peserta...</strong> Belum ada jawaban terkirim untuk latihan ini.
+      </div>
+    );
+  }
+
+  if (aggregate.hasEnoughData === false) {
+    return (
+      <div className="callout callout-warning">
+        Menunggu minimal {aggregate.minResponses} jawaban peserta untuk menampilkan statistik agregat (saat ini: {aggregate.validCount}).
+      </div>
+    );
+  }
+
+  return (
+    <div className="stack-md">
+      <div className="row-between">
+        <span className="badge badge-green">Berdasarkan {aggregate.validCount} jawaban valid unik</span>
+        {aggregate.roundingNote && <span className="muted text-sm">{aggregate.roundingNote}</span>}
+      </div>
+
+      {exerciseId === 'TIME_ALLOCATION' && aggregate.threeCategories && (
+        <div className="stack-md">
+          <div className="grid-3">
+            <div className="card" style={{ padding: '0.9rem' }}>
+              <div className="muted text-sm">Pelaksanaan & Administrasi</div>
+              <div style={{ fontSize: '2rem', fontWeight: 800, color: '#D4A052' }}>
+                {aggregate.threeCategories.A.mean}%
+              </div>
+              <div className="muted text-sm">
+                Median: {aggregate.threeCategories.A.median}%
+                {aggregate.threeCategories.A.min !== null ? ` · Rentang ${aggregate.threeCategories.A.min}–${aggregate.threeCategories.A.max}%` : ''}
+              </div>
+            </div>
+            <div className="card" style={{ padding: '0.9rem' }}>
+              <div className="muted text-sm">Koordinasi Eksternal</div>
+              <div style={{ fontSize: '2rem', fontWeight: 800, color: '#789BBF' }}>
+                {aggregate.threeCategories.B.mean}%
+              </div>
+              <div className="muted text-sm">
+                Median: {aggregate.threeCategories.B.median}%
+                {aggregate.threeCategories.B.min !== null ? ` · Rentang ${aggregate.threeCategories.B.min}–${aggregate.threeCategories.B.max}%` : ''}
+              </div>
+            </div>
+            <div className="card" style={{ padding: '0.9rem' }}>
+              <div className="muted text-sm">Fungsi Manajerial Lainnya</div>
+              <div style={{ fontSize: '2rem', fontWeight: 800, color: '#397B69' }}>
+                {aggregate.threeCategories.C.mean}%
+              </div>
+              <div className="muted text-sm">
+                Median: {aggregate.threeCategories.C.median}%
+                {aggregate.threeCategories.C.min !== null ? ` · Rentang ${aggregate.threeCategories.C.min}–${aggregate.threeCategories.C.max}%` : ''}
+              </div>
+            </div>
+          </div>
+
+          <div className="grid-2">
+            <DonutChart
+              centerValue={`${aggregate.validCount}`}
+              centerLabel="Peserta"
+              segments={[
+                { label: 'Pelaksanaan & Administrasi', value: aggregate.threeCategories.A.mean, color: '#D4A052' },
+                { label: 'Koordinasi Eksternal', value: aggregate.threeCategories.B.mean, color: '#789BBF' },
+                { label: 'Fungsi Manajerial Lainnya', value: aggregate.threeCategories.C.mean, color: '#397B69' },
+              ]}
+            />
+            {Array.isArray(aggregate.categoryStats) && (
+              <HorizontalBarChart
+                items={aggregate.categoryStats.map((c: any) => ({
+                  label: c.label,
+                  value: c.mean,
+                  subtitle: `median ${c.median}%`,
+                  color: c.group === 'A' ? '#D4A052' : c.group === 'B' ? '#789BBF' : '#397B69',
+                }))}
+              />
+            )}
+          </div>
+        </div>
+      )}
+
+      {exerciseId === 'CAPACITY_SELF_ASSESSMENT' && Array.isArray(aggregate.dimensionStats) && (
+        <div className="grid-2">
+          <RadarChart
+            axes={aggregate.dimensionStats.map((d: any) => ({ label: d.label, value: d.mean }))}
+            maxValue={5}
+            size={320}
+          />
+          <HorizontalBarChart
+            maxValue={5}
+            unit="/5"
+            items={aggregate.dimensionStats.map((d: any) => ({
+              label: d.label,
+              value: d.mean,
+              subtitle: `median ${d.median}`,
+            }))}
+          />
+        </div>
+      )}
+
+      {exerciseId === 'LEARNING_EXPECTATIONS' && Array.isArray(aggregate.categories) && (
+        <HorizontalBarChart
+          items={aggregate.categories.map((c: any) => ({
+            label: c.label,
+            value: c.percentage,
+            subtitle: `${c.count} peserta`,
+          }))}
+        />
+      )}
+
+      {exerciseId === 'PM_ROLE_CLASSIFICATION' && Array.isArray(aggregate.situationStats) && (
+        <div className="table-wrap">
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th>Situasi</th>
+                <th>Pilihan Terbanyak Kelas</th>
+                <th>Kerjakan Langsung</th>
+                <th>Pendekatan Disarankan & Catatan</th>
+              </tr>
+            </thead>
+            <tbody>
+              {aggregate.situationStats.map((s: any) => (
+                <tr key={s.id}>
+                  <td style={{ fontWeight: 600 }}>{s.title}</td>
+                  <td>
+                    <span className="badge badge-blue">{s.topChoice || '-'}</span>
+                  </td>
+                  <td>{s.doDirectPct}%</td>
+                  <td className="text-sm">
+                    <strong>{s.recommendedApproach}</strong> — {s.explanation}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {exerciseId === 'TWO_WEEK_ABSENCE_REFLECTION' && Array.isArray(aggregate.distribution) && (
+        <HorizontalBarChart
+          items={aggregate.distribution.map((d: any) => ({
+            label: d.label,
+            value: d.percentage,
+            subtitle: `${d.count} peserta`,
+          }))}
+        />
+      )}
+
+      {exerciseId === 'PROJECT_READINESS_CHECK' && (
+        <div className="stack-md">
+          <div className="row">
+            <span className="badge badge-green">Rata-rata Kelengkapan: {aggregate.averageOverallScore}%</span>
+          </div>
+          {Array.isArray(aggregate.dimensionAverages) && (
+            <HorizontalBarChart
+              items={aggregate.dimensionAverages.map((d: any) => ({
+                label: d.label,
+                value: d.averageScore ?? 0,
+              }))}
+            />
+          )}
+          <div className="grid-2">
+            <div className="card" style={{ padding: '0.85rem' }}>
+              <strong>Paling Sering Belum Tersedia</strong>
+              <ul className="text-sm" style={{ paddingLeft: '1.1rem', margin: '0.4rem 0 0' }}>
+                {(aggregate.mostMissing || []).map((m: any) => (
+                  <li key={m.id}>
+                    {m.label} ({m.missingCount} proyek)
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <div className="card" style={{ padding: '0.85rem' }}>
+              <strong>Tersedia tetapi Belum Konsisten</strong>
+              <ul className="text-sm" style={{ paddingLeft: '1.1rem', margin: '0.4rem 0 0' }}>
+                {(aggregate.mostInconsistent || []).map((m: any) => (
+                  <li key={m.id}>
+                    {m.label} ({m.inconsistentCount} proyek)
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {exerciseId === 'MINIMUM_PROJECT_STANDARD' && Array.isArray(aggregate.groupSubmissions) && (
+        <div className="table-wrap">
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th>Kelompok</th>
+                <th>Standar Minimum</th>
+                <th>Disesuaikan Skala</th>
+                <th>Perlu Dikembangkan Organisasi</th>
+                <th>Dukungan Unit Lain</th>
+              </tr>
+            </thead>
+            <tbody>
+              {aggregate.groupSubmissions.map((g: any, idx: number) => (
+                <tr key={idx}>
+                  <td style={{ fontWeight: 700 }}>{g.groupName}</td>
+                  <td>{g.answers?.minimum_standard}</td>
+                  <td>{g.answers?.scalable_instruments}</td>
+                  <td>{g.answers?.org_development}</td>
+                  <td>{g.answers?.unit_support}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {exerciseId === 'PROJECT_HEALTH_SIMULATOR' && Array.isArray(aggregate.matrix) && (
+        <GroupHealthMatrix matrix={aggregate.matrix} groups={aggregate.groups || []} />
+      )}
+
+      {exerciseId === 'CORRECTIVE_ACTION_PLAN' && Array.isArray(aggregate.groupPlans) && (
+        <div className="stack-sm">
+          {aggregate.groupPlans.map((gp: any, idx: number) => (
+            <div key={idx} className="card" style={{ padding: '0.9rem' }}>
+              <strong>{gp.groupName} — Tindakan Prioritas</strong>
+              <ul className="text-sm" style={{ paddingLeft: '1.2rem', margin: '0.4rem 0 0' }}>
+                {(gp.priorityRows || []).map((r: any, rIdx: number) => (
+                  <li key={rIdx}>
+                    <strong>{r.action}</strong> (Persoalan: {r.issue} · Akar: {r.rootCause} · PIC: {r.owner} · Tenggat: {r.deadline})
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {exerciseId === 'DECISION_SIMULATOR' && Array.isArray(aggregate.scenarioStats) && (
+        <div className="grid-2">
+          {aggregate.scenarioStats.map((sc: any) => (
+            <div key={sc.scenarioId} className="card" style={{ padding: '0.9rem' }}>
+              <strong>{sc.title}</strong>
+              <div className="muted text-sm" style={{ marginBottom: '0.4rem' }}>
+                {sc.completedCount} peserta menyelesaikan skenario ini
+              </div>
+              <HorizontalBarChart
+                items={(sc.stage1Distribution || []).map((d: any) => ({
+                  label: d.label,
+                  value: d.percentage,
+                  subtitle: `${d.count} peserta`,
+                }))}
+              />
+            </div>
+          ))}
+        </div>
+      )}
+
+      {exerciseId === 'RISK_MATRIX' && (
+        <div className="grid-3">
+          <div className="card" style={{ padding: '0.85rem' }}>
+            <div className="muted text-sm">Total Risiko Dipetakan</div>
+            <div style={{ fontSize: '1.8rem', fontWeight: 800, color: 'var(--green-dark)' }}>{aggregate.totalRisksMapped}</div>
+          </div>
+          <div className="card" style={{ padding: '0.85rem' }}>
+            <div className="muted text-sm">Rata-rata Skor Awal</div>
+            <div style={{ fontSize: '1.8rem', fontWeight: 800, color: '#C94B4B' }}>{aggregate.averageScoreBefore}</div>
+          </div>
+          <div className="card" style={{ padding: '0.85rem' }}>
+            <div className="muted text-sm">Rata-rata Setelah Mitigasi</div>
+            <div style={{ fontSize: '1.8rem', fontWeight: 800, color: '#397B69' }}>{aggregate.averageScoreAfter}</div>
+          </div>
+        </div>
+      )}
+
+      {exerciseId === 'ORGANISATIONAL_ROLE_MATRIX' && Array.isArray(aggregate.situationStats) && (
+        <div className="table-wrap">
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th>Situasi</th>
+                <th>Praktik Saat Ini (Dominan)</th>
+                <th>Belum Jelas</th>
+                <th>Kondisi Diharapkan (Dominan)</th>
+              </tr>
+            </thead>
+            <tbody>
+              {aggregate.situationStats.map((s: any) => (
+                <tr key={s.id}>
+                  <td style={{ fontWeight: 600 }}>{s.title}</td>
+                  <td>
+                    {s.current.hasTie
+                      ? `Seri: ${s.current.tiedParties.join(' / ')}`
+                      : s.current.dominantParty
+                        ? `${s.current.dominantParty} (${s.current.agreementRate}%)`
+                        : '-'}
+                  </td>
+                  <td>{s.unclearCurrentPct}%</td>
+                  <td>
+                    {s.expected.hasTie
+                      ? `Seri: ${s.expected.tiedParties.join(' / ')}`
+                      : s.expected.dominantParty
+                        ? `${s.expected.dominantParty} (${s.expected.agreementRate}%)`
+                        : '-'}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {exerciseId === 'ORGANISATIONAL_IDEA_WALL' && aggregate.ideaWall && (
+        <div className="stack-md">
+          <div className="row">
+            <span className="badge badge-green">{aggregate.ideaWall.totalApproved} Gagasan Disetujui</span>
+            <span className="badge badge-blue">{aggregate.ideaWall.voterCount} Pemilih</span>
+          </div>
+          {Array.isArray(aggregate.ideaWall.topIdeas) && aggregate.ideaWall.topIdeas.length > 0 && (
+            <div className="stack-sm">
+              <strong>Lima Gagasan dengan Suara Terbanyak (Anonim):</strong>
+              {aggregate.ideaWall.topIdeas.map((idea: any, i: number) => (
+                <div key={idea.ideaId} className="card row-between" style={{ padding: '0.75rem 1rem' }}>
+                  <div>
+                    <span className="badge badge-gray" style={{ marginRight: '0.45rem' }}>
+                      #{i + 1} · {idea.category}
+                    </span>
+                    <span>{idea.ideaText}</span>
+                  </div>
+                  <strong style={{ color: 'var(--green-dark)', whiteSpace: 'nowrap' }}>{idea.voteCount} suara</strong>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {exerciseId === 'TRAINING_EVALUATION' && Array.isArray(aggregate.scoresSummary) && (
+        <HorizontalBarChart
+          maxValue={5}
+          unit="/5"
+          items={aggregate.scoresSummary.map((s: any) => ({
+            label: s.label,
+            value: s.mean,
+            subtitle: `median ${s.median}`,
+          }))}
+        />
+      )}
+
+      {aggregate.narrative && <div className="callout">{aggregate.narrative}</div>}
+
+      {!compact && Array.isArray(facilitatorDiscussion) && facilitatorDiscussion.length > 0 && (
+        <div className="callout callout-warning stack-sm">
+          <strong>Pokok Pembahasan Fasilitator</strong>
+          <ul style={{ margin: 0, paddingLeft: '1.2rem' }}>
+            {facilitatorDiscussion.map((pt, idx) => (
+              <li key={idx}>{pt}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {aggregate.limitation && <div className="muted text-sm">{aggregate.limitation}</div>}
+    </div>
+  );
+}

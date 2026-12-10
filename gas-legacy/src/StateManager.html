@@ -1,0 +1,223 @@
+<script>
+/**
+ * StateManager.html — Manajemen state aplikasi, penyimpanan token terpisah per peran,
+ * penyimpanan draf lokal anti-hilang, polling adaptif sadar-visibilitas, dan timer server.
+ */
+window.AppState = {
+  STORAGE_KEYS: {
+    participant: 'ruangpm_ptk_session_v1',
+    facilitator: 'ruangpm_fsl_session_v1',
+    projector: 'ruangpm_prj_session_v1',
+    draftPrefix: 'ruangpm_draft_v1_'
+  },
+
+  view: 'participant',
+  publicInfo: null,
+  isOffline: false,
+  isSyncing: false,
+  lastSyncAt: null,
+  serverClockOffsetMs: 0,
+
+  // Sesi Peserta
+  participantToken: null,
+  participantContext: null,
+  recoveryPinNotice: null,
+  sessions: [],
+  activeRoute: 'home',
+  activeSessionId: 'SES_00',
+  activeSessionContent: null,
+  activeMaterialIndex: 0,
+  activeExerciseId: null,
+  ownResponses: {},
+  ideaResults: null,
+  participantReport: null,
+  ownCommitments: [],
+
+  // Sesi Fasilitator
+  facilitatorToken: null,
+  facilitatorActor: null,
+  batches: [],
+  selectedBatchId: null,
+  facilitatorDashboard: null,
+  facilitatorRoute: 'summary',
+  facilitatorGroupsData: null,
+  facilitatorSelectedExerciseId: 'TIME_ALLOCATION',
+  facilitatorAggregate: null,
+  facilitatorIdeaData: null,
+  facilitatorReport: null,
+
+  // Sesi Proyektor
+  projectorToken: null,
+  projectorBatchId: null,
+  projectorData: null,
+
+  // Polling & Timer handles
+  _pollTimer: null,
+  _pollFn: null,
+  _pollIntervalMs: 10000,
+  _clockTickTimer: null,
+
+  initFromStorage: function() {
+    this.view = (window.RUANG_PM_BOOT && window.RUANG_PM_BOOT.initialView) || 'participant';
+    try {
+      var ptk = JSON.parse(localStorage.getItem(this.STORAGE_KEYS.participant) || 'null');
+      if (ptk && ptk.token) this.participantToken = ptk.token;
+      var fsl = JSON.parse(localStorage.getItem(this.STORAGE_KEYS.facilitator) || 'null');
+      if (fsl && fsl.token) {
+        this.facilitatorToken = fsl.token;
+        this.facilitatorActor = fsl.actorId || 'fasilitator';
+        this.selectedBatchId = fsl.selectedBatchId || null;
+      }
+      var prj = JSON.parse(localStorage.getItem(this.STORAGE_KEYS.projector) || 'null');
+      if (prj && prj.token) {
+        this.projectorToken = prj.token;
+        this.projectorBatchId = prj.batchId || null;
+      }
+    } catch (e) {}
+  },
+
+  saveRoleSession: function(role, obj) {
+    try {
+      if (!obj) {
+        localStorage.removeItem(this.STORAGE_KEYS[role]);
+      } else {
+        localStorage.setItem(this.STORAGE_KEYS[role], JSON.stringify(obj));
+      }
+    } catch (e) {}
+  },
+
+  syncServerClock: function(serverIso) {
+    if (!serverIso) return;
+    var serverMs = new Date(serverIso).getTime();
+    if (!isNaN(serverMs)) {
+      this.serverClockOffsetMs = serverMs - Date.now();
+    }
+  },
+
+  getRemainingSeconds: function(timerEndAtIso) {
+    if (!timerEndAtIso) return null;
+    var endMs = new Date(timerEndAtIso).getTime();
+    if (isNaN(endMs)) return null;
+    var estServerNow = Date.now() + this.serverClockOffsetMs;
+    return Math.max(0, Math.floor((endMs - estServerNow) / 1000));
+  },
+
+  formatCountdown: function(sec) {
+    if (sec === null || sec === undefined) return '';
+    var m = Math.floor(sec / 60);
+    var s = sec % 60;
+    return String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+  },
+
+  // Draf lokal agar isian peserta tidak hilang saat koneksi terganggu
+  _draftKey: function(exerciseId) {
+    var bId = (this.participantContext && this.participantContext.batch && this.participantContext.batch.batchId) || 'anon';
+    return this.STORAGE_KEYS.draftPrefix + bId + '_' + exerciseId;
+  },
+
+  saveLocalDraft: function(exerciseId, payload) {
+    try {
+      localStorage.setItem(this._draftKey(exerciseId), JSON.stringify({
+        savedAt: new Date().toISOString(),
+        payload: payload
+      }));
+    } catch (e) {}
+  },
+
+  loadLocalDraft: function(exerciseId) {
+    try {
+      var raw = localStorage.getItem(this._draftKey(exerciseId));
+      return raw ? JSON.parse(raw) : null;
+    } catch (e) {
+      return null;
+    }
+  },
+
+  clearLocalDraft: function(exerciseId) {
+    try {
+      localStorage.removeItem(this._draftKey(exerciseId));
+    } catch (e) {}
+  },
+
+  setSyncing: function(flag) {
+    this.isSyncing = Boolean(flag);
+    this._updateConnectionPillDom();
+  },
+
+  setOffline: function(flag) {
+    this.isOffline = Boolean(flag);
+    this._updateConnectionPillDom();
+  },
+
+  markSynced: function() {
+    this.lastSyncAt = new Date().toISOString();
+    this._updateConnectionPillDom();
+  },
+
+  _updateConnectionPillDom: function() {
+    var slot = document.getElementById('connection-status-slot');
+    if (slot) slot.innerHTML = UI.connectionBadge(this);
+  },
+
+  // Polling adaptif (berhenti saat tab tidak aktif, tanpa pemanggilan bertumpuk)
+  startPolling: function(fn, intervalMs) {
+    this.stopPolling();
+    this._pollFn = fn;
+    this._pollIntervalMs = intervalMs || 10000;
+    var self = this;
+
+    var scheduleNext = function() {
+      self._pollTimer = setTimeout(function() {
+        if (!self._pollFn) return;
+        if (document.hidden) {
+          scheduleNext();
+          return;
+        }
+        Promise.resolve(self._pollFn()).finally(function() {
+          if (self._pollFn) scheduleNext();
+        });
+      }, self._pollIntervalMs);
+    };
+    scheduleNext();
+  },
+
+  stopPolling: function() {
+    if (this._pollTimer) {
+      clearTimeout(this._pollTimer);
+      this._pollTimer = null;
+    }
+    this._pollFn = null;
+  },
+
+  startCountdownTicker: function() {
+    if (this._clockTickTimer) clearInterval(this._clockTickTimer);
+    var self = this;
+    this._clockTickTimer = setInterval(function() {
+      var els = document.querySelectorAll('[data-timer-end]');
+      for (var i = 0; i < els.length; i++) {
+        var el = els[i];
+        var endAt = el.getAttribute('data-timer-end');
+        var sec = self.getRemainingSeconds(endAt);
+        if (sec === null) continue;
+        el.textContent = sec > 0 ? self.formatCountdown(sec) : 'Waktu habis';
+        var banner = el.closest('.timer-banner');
+        if (banner) banner.classList.toggle('urgent', sec <= 60);
+      }
+    }, 1000);
+  }
+};
+
+document.addEventListener('visibilitychange', function() {
+  if (!document.hidden && AppState._pollFn) {
+    Promise.resolve(AppState._pollFn());
+  }
+});
+window.addEventListener('offline', function() {
+  AppState.setOffline(true);
+  UI.toast('Koneksi internet terputus. Isian Anda akan disimpan sebagai draf lokal.', 'warning');
+});
+window.addEventListener('online', function() {
+  AppState.setOffline(false);
+  UI.toast('Koneksi internet kembali terhubung.', '');
+});
+</script>

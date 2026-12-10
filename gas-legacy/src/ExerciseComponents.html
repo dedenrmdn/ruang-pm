@@ -1,0 +1,1225 @@
+<script>
+/**
+ * ExerciseComponents.html — Mesin komponen latihan reusable (14 jenis exercise_type).
+ * Mendukung: penyimpanan draf lokal anti-hilang, penyimpanan draf backend,
+ * validasi frontend + backend, pencegahan pengiriman ganda, dan pembatasan pencatat kelompok.
+ */
+window.ExerciseUI = {
+  _workingPayloads: {},
+  _submitting: {},
+  _activeSubTab: {},
+
+  _getDraftPayload: function(ex, ownResp) {
+    var exId = ex.exerciseId;
+    if (this._workingPayloads[exId]) return this._workingPayloads[exId];
+    var local = AppState.loadLocalDraft(exId);
+    if (local && local.payload) {
+      this._workingPayloads[exId] = local.payload;
+      return local.payload;
+    }
+    if (ownResp && ownResp.response) {
+      this._workingPayloads[exId] = JSON.parse(JSON.stringify(ownResp.response));
+      return this._workingPayloads[exId];
+    }
+    var init = this._createInitialPayload(ex);
+    this._workingPayloads[exId] = init;
+    return init;
+  },
+
+  _createInitialPayload: function(ex) {
+    var cfg = ex.configuration || {};
+    switch (ex.exerciseType) {
+      case 'percentage_allocation':
+        return { values: (cfg.categories || []).map(function() { return 0; }), note: '' };
+      case 'rating_scale':
+        return { scores: {}, priorityDimension: '', openAnswers: {} };
+      case 'text_reflection':
+        return { category: '', answers: {} };
+      case 'classification':
+        return { selections: {} };
+      case 'single_choice':
+        return { choice: '', reason: '' };
+      case 'multiple_choice':
+        return { choices: [], reason: '' };
+      case 'readiness_checklist':
+        return { ratings: {}, projectContext: '' };
+      case 'case_simulation':
+        var a = {};
+        (cfg.dimensions || []).forEach(function(d) {
+          a[d.id] = { status: '', evidence: '', neededInfo: '', potentialImpact: '', recommendedAction: '' };
+        });
+        return { assessments: a };
+      case 'dynamic_table':
+        return {
+          rows: [
+            { id: 'row_1', isPriority: true, issue: '', rootCause: '', action: '', owner: '', stakeholders: '', deadline: '', indicator: '', escalation: '' },
+            { id: 'row_2', isPriority: false, issue: '', rootCause: '', action: '', owner: '', stakeholders: '', deadline: '', indicator: '', escalation: '' },
+            { id: 'row_3', isPriority: false, issue: '', rootCause: '', action: '', owner: '', stakeholders: '', deadline: '', indicator: '', escalation: '' }
+          ]
+        };
+      case 'branching_scenario':
+        return { completedScenarios: {}, _activeScenarioId: null, _activePath: [] };
+      case 'risk_matrix':
+        return {
+          risks: [{
+            id: 'risk_1', description: '', cause: '', impactDescription: '',
+            probBefore: 3, impactBefore: 3, mitigation: '',
+            probAfter: 2, impactAfter: 3, owner: '', earlyWarning: '',
+            isEscalationMandatory: false, increaseExplanation: ''
+          }]
+        };
+      case 'role_matrix':
+        return { situations: {} };
+      case 'commitment_form':
+        return {
+          commitments: ['HENTIKAN', 'PERBAIKI', 'MULAI', 'DUKUNGAN'].map(function(t) {
+            return { commitmentType: t, actionDescription: '', deadline: '', successIndicator: '', supportRequired: '' };
+          })
+        };
+      default:
+        return {};
+    }
+  },
+
+  _touchDraft: function(exId) {
+    if (this._workingPayloads[exId]) {
+      AppState.saveLocalDraft(exId, this._workingPayloads[exId]);
+    }
+  },
+
+  canCurrentParticipantSubmit: function(ex) {
+    if (ex.control && ex.control.accessStatus !== 'open') {
+      return { allowed: false, reason: ex.control.accessStatus === 'closed' ? 'Pengisian latihan telah ditutup oleh fasilitator.' : 'Latihan belum dibuka oleh fasilitator.' };
+    }
+    if (ex.responseScope === 'group') {
+      var p = AppState.participantContext && AppState.participantContext.participant;
+      if (!p || !p.groupId) {
+        return { allowed: false, reason: 'Anda belum masuk kelompok. Minta fasilitator menempatkan Anda ke kelompok diskusi.' };
+      }
+      if (!p.isGroupRecorder) {
+        return { allowed: false, reason: 'Mode baca anggota kelompok: hanya pencatat kelompok yang dapat mengirim atau memperbarui jawaban resmi kelompok.' };
+      }
+    }
+    return { allowed: true, reason: '' };
+  },
+
+  renderExercise: function(ex, ownResp) {
+    if (!ex) return '';
+    if (ex.exerciseType === 'idea_wall') {
+      return this._renderIdeaWall(ex);
+    }
+
+    var payload = this._getDraftPayload(ex, ownResp);
+    var perm = this.canCurrentParticipantSubmit(ex);
+    var isBusy = Boolean(this._submitting[ex.exerciseId]);
+    var localDraft = AppState.loadLocalDraft(ex.exerciseId);
+
+    var timerHtml = '';
+    if (ex.control && ex.control.timerEndAt) {
+      var rem = AppState.getRemainingSeconds(ex.control.timerEndAt);
+      if (rem !== null) {
+        timerHtml = '<div class="timer-banner' + (rem <= 60 ? ' urgent' : '') + '">' +
+          '<span>Sisa waktu latihan</span>' +
+          '<span data-timer-end="' + UI.escapeHtml(ex.control.timerEndAt) + '">' + UI.escapeHtml(AppState.formatCountdown(rem)) + '</span>' +
+        '</div>';
+      }
+    }
+
+    var html = '<div class="card" id="exercise-card-' + UI.escapeHtml(ex.exerciseId) + '">' +
+      timerHtml +
+      '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;margin-bottom:10px;">' +
+        '<div>' +
+          '<span class="badge ' + (ex.responseScope === 'group' ? 'badge-blue' : 'badge-green') + '">' +
+            (ex.responseScope === 'group' ? 'Latihan Kelompok' : 'Latihan Individu') +
+          '</span> ' +
+          UI.statusBadge(ex.control ? ex.control.accessStatus : 'locked') +
+          (ownResp && ownResp.responseStatus === 'submitted' ? ' <span class="badge badge-green">✓ Terkirim (Revisi #' + ownResp.revisionNumber + ')</span>' : '') +
+        '</div>' +
+        (localDraft ? '<span style="font-size:0.8rem;color:var(--text-secondary);">Draf lokal tersimpan</span>' : '') +
+      '</div>' +
+      '<h3>' + UI.escapeHtml(ex.exerciseTitle) + '</h3>' +
+      '<p style="color:var(--text-secondary);margin-bottom:16px;">' + UI.escapeHtml(ex.instructions) + '</p>';
+
+    if (!perm.allowed) {
+      html += '<div class="callout warning"><p style="margin:0;">' + UI.escapeHtml(perm.reason) + '</p></div>';
+    }
+
+    // Body berdasarkan exercise_type
+    switch (ex.exerciseType) {
+      case 'percentage_allocation': html += this._renderPercentageAllocation(ex, payload, perm.allowed); break;
+      case 'rating_scale': html += this._renderRatingScale(ex, payload, perm.allowed); break;
+      case 'text_reflection': html += this._renderTextReflection(ex, payload, perm.allowed); break;
+      case 'classification': html += this._renderClassification(ex, payload, perm.allowed); break;
+      case 'single_choice': html += this._renderSingleChoice(ex, payload, perm.allowed); break;
+      case 'multiple_choice': html += this._renderMultipleChoice(ex, payload, perm.allowed); break;
+      case 'readiness_checklist': html += this._renderReadinessChecklist(ex, payload, perm.allowed); break;
+      case 'case_simulation': html += this._renderCaseSimulation(ex, payload, perm.allowed); break;
+      case 'dynamic_table': html += this._renderDynamicTable(ex, payload, perm.allowed); break;
+      case 'branching_scenario': html += this._renderBranchingScenario(ex, payload, perm.allowed); break;
+      case 'risk_matrix': html += this._renderRiskMatrix(ex, payload, perm.allowed); break;
+      case 'role_matrix': html += this._renderRoleMatrix(ex, payload, perm.allowed); break;
+      case 'commitment_form': html += this._renderCommitmentForm(ex, payload, perm.allowed); break;
+      default: html += '<p>Tipe latihan belum dikenali.</p>';
+    }
+
+    // Action Bar
+    if (perm.allowed) {
+      var extraDisabled = false;
+      if (ex.exerciseType === 'percentage_allocation') {
+        var total = (payload.values || []).reduce(function(a, b) { return a + Number(b || 0); }, 0);
+        if (Math.abs(total - 100) > 0.001) extraDisabled = true;
+      }
+      html += '<div class="btn-row" style="margin-top:20px;padding-top:16px;border-top:1px solid var(--border-color);">' +
+        '<button type="button" class="btn btn-primary" ' + (isBusy || extraDisabled ? 'disabled' : '') + ' onclick="ExerciseUI.submit(\'' + UI.escapeHtml(ex.exerciseId) + '\')">' +
+          (isBusy ? 'Menyimpan...' : (ownResp && ownResp.responseStatus === 'submitted' ? 'Perbarui Jawaban' : 'Kirim Jawaban')) +
+        '</button>' +
+        '<button type="button" class="btn btn-secondary" ' + (isBusy ? 'disabled' : '') + ' onclick="ExerciseUI.saveDraftToServer(\'' + UI.escapeHtml(ex.exerciseId) + '\')">Simpan Draf</button>' +
+        (ex.exerciseType === 'percentage_allocation' ? '<button type="button" class="btn btn-secondary" onclick="ExerciseUI.resetAllocation(\'' + UI.escapeHtml(ex.exerciseId) + '\')">Isi Ulang (0%)</button>' : '') +
+      '</div>';
+    }
+
+    html += '<div id="submit-error-' + UI.escapeHtml(ex.exerciseId) + '"></div>';
+    html += '</div>';
+
+    // Analisis individu jika sudah submitted
+    if (ownResp && ownResp.responseStatus === 'submitted' && ownResp.analysis) {
+      html += AnalysisView.renderIndividual(ex.exerciseId, ownResp.analysis);
+    }
+
+    // Pembahasan fasilitator (hanya tampil jika fasilitator sudah membukanya)
+    if (ex.control && ex.control.discussionVisible && ex.configuration && ex.configuration.facilitatorDiscussion) {
+      html += '<div class="card" style="background:#EDF3F9;border-color:#C2D6EA;">' +
+        '<h3>Pokok Pembahasan Fasilitator</h3><ul>' +
+        ex.configuration.facilitatorDiscussion.map(function(pt) { return '<li>' + UI.escapeHtml(pt) + '</li>'; }).join('') +
+      '</ul></div>';
+    }
+
+    return html;
+  },
+
+  // -------------------------------------------------------------------------
+  // 1. PERCENTAGE ALLOCATION (Sesi 0 — Alokasi Waktu)
+  // -------------------------------------------------------------------------
+  _renderPercentageAllocation: function(ex, payload, editable) {
+    var cats = (ex.configuration && ex.configuration.categories) || [];
+    var vals = payload.values || cats.map(function() { return 0; });
+    var total = vals.reduce(function(a, b) { return a + Number(b || 0); }, 0);
+    var diff = 100 - total;
+
+    var statusCls = total === 100 ? 'callout' : (total > 100 ? 'callout danger' : 'callout warning');
+    var statusMsg = total === 100
+      ? 'Total tepat 100%. Anda siap mengirimkan jawaban.'
+      : (diff > 0 ? 'Total saat ini ' + total + '%. Masih tersisa ' + diff + '% yang perlu dialokasikan.' : 'Total saat ini ' + total + '%. Kurangi ' + Math.abs(diff) + '% agar tepat 100%.');
+
+    var html = '<div class="' + statusCls + '" id="alloc-status-' + UI.escapeHtml(ex.exerciseId) + '">' +
+      '<strong>Total Alokasi: ' + total + '% / 100%</strong> — ' + UI.escapeHtml(statusMsg) + '</div>';
+
+    for (var i = 0; i < cats.length; i++) {
+      var v = Number(vals[i] || 0);
+      html += '<div class="slider-row">' +
+        '<div class="slider-top">' +
+          '<label for="alloc-num-' + i + '" style="margin:0;font-weight:600;">' + (i + 1) + '. ' + UI.escapeHtml(cats[i].label) + '</label>' +
+          '<strong>' + v + '%</strong>' +
+        '</div>' +
+        '<div class="slider-controls">' +
+          '<input type="range" min="0" max="100" step="5" value="' + v + '" ' + (editable ? '' : 'disabled') +
+            ' aria-label="' + UI.escapeHtml(cats[i].label) + '" oninput="ExerciseUI.setAllocValue(\'' + UI.escapeHtml(ex.exerciseId) + '\',' + i + ',this.value)">' +
+          '<input id="alloc-num-' + i + '" type="number" min="0" max="100" step="5" value="' + v + '" ' + (editable ? '' : 'disabled') +
+            ' onchange="ExerciseUI.setAllocValue(\'' + UI.escapeHtml(ex.exerciseId) + '\',' + i + ',this.value)">' +
+        '</div>' +
+      '</div>';
+    }
+    return html;
+  },
+
+  setAllocValue: function(exId, idx, rawVal) {
+    var p = this._workingPayloads[exId];
+    if (!p) return;
+    var n = Math.max(0, Math.min(100, Number(rawVal) || 0));
+    p.values[idx] = n;
+    this._touchDraft(exId);
+    ParticipantView.renderCurrentExercise();
+  },
+
+  resetAllocation: function(exId) {
+    var p = this._workingPayloads[exId];
+    if (!p) return;
+    p.values = p.values.map(function() { return 0; });
+    this._touchDraft(exId);
+    ParticipantView.renderCurrentExercise();
+  },
+
+  // -------------------------------------------------------------------------
+  // 2. RATING SCALE (Sesi 0 Kapasitas & Sesi 6 Evaluasi)
+  // -------------------------------------------------------------------------
+  _renderRatingScale: function(ex, payload, editable) {
+    var cfg = ex.configuration || {};
+    var items = cfg.dimensions || cfg.items || [];
+    var labels = cfg.scaleLabels || {};
+    var min = cfg.min || 1;
+    var max = cfg.max || 5;
+
+    var html = '<div class="card-muted" style="font-size:0.86rem;"><strong>Panduan Skala:</strong> ' +
+      Object.keys(labels).map(function(k) { return '<strong>' + k + '</strong> = ' + UI.escapeHtml(labels[k]); }).join(' · ') +
+    '</div>';
+
+    for (var i = 0; i < items.length; i++) {
+      var it = items[i];
+      var cur = payload.scores ? payload.scores[it.id] : null;
+      html += '<div class="slider-row">' +
+        '<div style="font-weight:600;margin-bottom:8px;">' + (i + 1) + '. ' + UI.escapeHtml(it.label) + '</div>' +
+        '<div class="pill-group" role="radiogroup" aria-label="' + UI.escapeHtml(it.label) + '">';
+      for (var s = min; s <= max; s++) {
+        html += '<button type="button" class="pill-btn' + (Number(cur) === s ? ' selected' : '') + '" ' + (editable ? '' : 'disabled') +
+          ' onclick="ExerciseUI.setRating(\'' + UI.escapeHtml(ex.exerciseId) + '\',\'' + UI.escapeHtml(it.id) + '\',' + s + ')">' + s + '</button>';
+      }
+      html += '</div></div>';
+    }
+
+    if (cfg.allowPrioritySelection) {
+      html += '<div class="field" style="margin-top:14px;"><label for="prio-dim">Area kapasitas mana yang paling ingin Anda perkuat? (opsional)</label>' +
+        '<select id="prio-dim" ' + (editable ? '' : 'disabled') + ' onchange="ExerciseUI.setField(\'' + UI.escapeHtml(ex.exerciseId) + '\',\'priorityDimension\',this.value)">' +
+        '<option value="">— Pilih area prioritas —</option>' +
+        items.map(function(it) {
+          return '<option value="' + UI.escapeHtml(it.id) + '"' + (payload.priorityDimension === it.id ? ' selected' : '') + '>' + UI.escapeHtml(it.label) + '</option>';
+        }).join('') +
+      '</select></div>';
+    }
+
+    if (cfg.openQuestions && cfg.openQuestions.length) {
+      for (var q = 0; q < cfg.openQuestions.length; q++) {
+        var oq = cfg.openQuestions[q];
+        var val = (payload.openAnswers && payload.openAnswers[oq.id]) || '';
+        html += '<div class="field"><label for="oq-' + UI.escapeHtml(oq.id) + '">' + UI.escapeHtml(oq.label) + (oq.required ? ' *' : '') + '</label>' +
+          '<textarea id="oq-' + UI.escapeHtml(oq.id) + '" ' + (editable ? '' : 'disabled') +
+          ' oninput="ExerciseUI.setNestedField(\'' + UI.escapeHtml(ex.exerciseId) + '\',\'openAnswers\',\'' + UI.escapeHtml(oq.id) + '\',this.value)">' + UI.escapeHtml(val) + '</textarea></div>';
+      }
+    }
+    return html;
+  },
+
+  setRating: function(exId, itemId, val) {
+    var p = this._workingPayloads[exId];
+    if (!p) return;
+    if (!p.scores) p.scores = {};
+    p.scores[itemId] = val;
+    this._touchDraft(exId);
+    ParticipantView.renderCurrentExercise();
+  },
+
+  // -------------------------------------------------------------------------
+  // 3. TEXT REFLECTION (Sesi 0 Harapan & Sesi 2 Standar Minimum Kelompok)
+  // -------------------------------------------------------------------------
+  _renderTextReflection: function(ex, payload, editable) {
+    var cfg = ex.configuration || {};
+    var html = '';
+    if (cfg.categoryOptions) {
+      html += '<div class="field"><label>' + UI.escapeHtml(cfg.categoryLabel || 'Pilih Kategori') + (cfg.categoryRequired ? ' *' : '') + '</label><div class="pill-group">' +
+        cfg.categoryOptions.map(function(c) {
+          return '<button type="button" class="pill-btn' + (payload.category === c ? ' selected' : '') + '" ' + (editable ? '' : 'disabled') +
+            ' onclick="ExerciseUI.setFieldAndRender(\'' + UI.escapeHtml(ex.exerciseId) + '\',\'category\',\'' + UI.escapeHtml(c) + '\')">' + UI.escapeHtml(c) + '</button>';
+        }).join('') +
+      '</div></div>';
+    }
+    var fields = cfg.fields || [];
+    for (var i = 0; i < fields.length; i++) {
+      var f = fields[i];
+      var val = (payload.answers && payload.answers[f.id]) || '';
+      html += '<div class="field"><label for="tf-' + UI.escapeHtml(f.id) + '">' + UI.escapeHtml(f.label) + (f.required ? ' *' : '') + '</label>' +
+        '<textarea id="tf-' + UI.escapeHtml(f.id) + '" placeholder="' + UI.escapeHtml(f.placeholder || '') + '" ' + (editable ? '' : 'disabled') +
+        ' oninput="ExerciseUI.setNestedField(\'' + UI.escapeHtml(ex.exerciseId) + '\',\'answers\',\'' + UI.escapeHtml(f.id) + '\',this.value)">' + UI.escapeHtml(val) + '</textarea></div>';
+    }
+    return html;
+  },
+
+  // -------------------------------------------------------------------------
+  // 4. CLASSIFICATION (Sesi 1 — 12 Situasi Peran PM)
+  // -------------------------------------------------------------------------
+  _renderClassification: function(ex, payload, editable) {
+    var cfg = ex.configuration || {};
+    var opts = cfg.options || [];
+    var sits = cfg.situations || [];
+    var showDiscussion = Boolean(ex.control && ex.control.discussionVisible);
+    var html = '';
+
+    for (var i = 0; i < sits.length; i++) {
+      var s = sits[i];
+      var chosen = payload.selections ? payload.selections[s.id] : '';
+      html += '<div class="slider-row">' +
+        '<div style="font-weight:600;margin-bottom:8px;">' + (i + 1) + '. ' + UI.escapeHtml(s.title) + '</div>' +
+        '<div class="pill-group">' +
+        opts.map(function(opt) {
+          return '<button type="button" class="pill-btn' + (chosen === opt ? ' selected' : '') + '" ' + (editable ? '' : 'disabled') +
+            ' onclick="ExerciseUI.setClassification(\'' + UI.escapeHtml(ex.exerciseId) + '\',\'' + UI.escapeHtml(s.id) + '\',\'' + UI.escapeHtml(opt) + '\')">' + UI.escapeHtml(opt) + '</button>';
+        }).join('') +
+        '</div>';
+
+      if (showDiscussion && s.recommendedApproach) {
+        html += '<div class="callout info" style="margin-top:10px;margin-bottom:0;font-size:0.88rem;">' +
+          '<strong>Pendekatan disarankan:</strong> ' + UI.escapeHtml(s.recommendedApproach) +
+          (s.acceptableAlternatives && s.acceptableAlternatives.length ? ' (Alternatif wajar: ' + UI.escapeHtml(s.acceptableAlternatives.join(', ')) + ')' : '') +
+          '<br>' + UI.escapeHtml(s.explanation || '') +
+          (s.authorityNote ? '<br><em>Catatan kewenangan: ' + UI.escapeHtml(s.authorityNote) + '</em>' : '') +
+        '</div>';
+      }
+      html += '</div>';
+    }
+    return html;
+  },
+
+  setClassification: function(exId, sitId, opt) {
+    var p = this._workingPayloads[exId];
+    if (!p) return;
+    if (!p.selections) p.selections = {};
+    p.selections[sitId] = opt;
+    this._touchDraft(exId);
+    ParticipantView.renderCurrentExercise();
+  },
+
+  // -------------------------------------------------------------------------
+  // 5 & 6. SINGLE CHOICE & MULTIPLE CHOICE
+  // -------------------------------------------------------------------------
+  _renderSingleChoice: function(ex, payload, editable) {
+    var cfg = ex.configuration || {};
+    var opts = cfg.options || [];
+    var html = '<div class="pill-group" style="flex-direction:column;align-items:stretch;margin-bottom:14px;">';
+    for (var i = 0; i < opts.length; i++) {
+      var o = opts[i];
+      var id = typeof o === 'string' ? o : o.id;
+      var lbl = typeof o === 'string' ? o : o.label;
+      html += '<button type="button" class="pill-btn' + (payload.choice === id ? ' selected' : '') + '" style="text-align:left;" ' + (editable ? '' : 'disabled') +
+        ' onclick="ExerciseUI.setFieldAndRender(\'' + UI.escapeHtml(ex.exerciseId) + '\',\'choice\',\'' + UI.escapeHtml(id) + '\')">' + UI.escapeHtml(lbl) + '</button>';
+    }
+    html += '</div>';
+    html += '<div class="field"><label for="sc-reason">' + UI.escapeHtml(cfg.reasonLabel || 'Alasan / penjelasan Anda') + (cfg.requireReason ? ' *' : '') + '</label>' +
+      '<textarea id="sc-reason" ' + (editable ? '' : 'disabled') +
+      ' oninput="ExerciseUI.setField(\'' + UI.escapeHtml(ex.exerciseId) + '\',\'reason\',this.value)">' + UI.escapeHtml(payload.reason || '') + '</textarea></div>';
+    return html;
+  },
+
+  _renderMultipleChoice: function(ex, payload, editable) {
+    var cfg = ex.configuration || {};
+    var opts = cfg.options || [];
+    var selected = Array.isArray(payload.choices) ? payload.choices : [];
+    var html = '<div class="pill-group" style="margin-bottom:14px;">';
+    for (var i = 0; i < opts.length; i++) {
+      var o = opts[i];
+      var id = typeof o === 'string' ? o : o.id;
+      var lbl = typeof o === 'string' ? o : o.label;
+      var isSel = selected.indexOf(id) !== -1;
+      html += '<button type="button" class="pill-btn' + (isSel ? ' selected' : '') + '" ' + (editable ? '' : 'disabled') +
+        ' onclick="ExerciseUI.toggleMultiChoice(\'' + UI.escapeHtml(ex.exerciseId) + '\',\'' + UI.escapeHtml(id) + '\')">' + UI.escapeHtml(lbl) + '</button>';
+    }
+    html += '</div>';
+    return html;
+  },
+
+  toggleMultiChoice: function(exId, id) {
+    var p = this._workingPayloads[exId];
+    if (!p) return;
+    if (!Array.isArray(p.choices)) p.choices = [];
+    var idx = p.choices.indexOf(id);
+    if (idx === -1) p.choices.push(id); else p.choices.splice(idx, 1);
+    this._touchDraft(exId);
+    ParticipantView.renderCurrentExercise();
+  },
+
+  // -------------------------------------------------------------------------
+  // 7. READINESS CHECKLIST (Sesi 2 — 24 Indikator, 0 / 1 / 2 / N/A)
+  // -------------------------------------------------------------------------
+  _renderReadinessChecklist: function(ex, payload, editable) {
+    var cfg = ex.configuration || {};
+    var dims = cfg.dimensions || [];
+    var ratings = payload.ratings || {};
+    var choices = [
+      { v: 0, lbl: '0 — Belum tersedia' },
+      { v: 1, lbl: '1 — Belum konsisten' },
+      { v: 2, lbl: '2 — Mutakhir & dipakai' },
+      { v: 'NA', lbl: 'N/A' }
+    ];
+
+    // Hitung pratinjau langsung
+    var answered = 0, totalInd = 0;
+    dims.forEach(function(d) {
+      d.indicators.forEach(function(ind) {
+        totalInd++;
+        if (ratings[ind.id] !== undefined && ratings[ind.id] !== '') answered++;
+      });
+    });
+
+    var html = '<div class="callout info" style="margin-top:0;">Progres pemeriksaan: <strong>' + answered + ' / ' + totalInd + ' indikator</strong> telah diisi. Indikator bertanda N/A tidak dimasukkan ke penyebut skor.</div>';
+
+    for (var d = 0; d < dims.length; d++) {
+      var dim = dims[d];
+      html += '<div class="card-muted"><h4 style="margin-bottom:10px;">Dimensi ' + (d + 1) + ' — ' + UI.escapeHtml(dim.label) + '</h4>';
+      for (var i = 0; i < dim.indicators.length; i++) {
+        var ind = dim.indicators[i];
+        var cur = ratings[ind.id];
+        html += '<div class="slider-row">' +
+          '<div style="font-weight:600;margin-bottom:6px;">' + UI.escapeHtml(ind.label) + '</div>' +
+          '<div class="pill-group">' +
+          choices.map(function(c) {
+            var sel = cur === c.v;
+            var valArg = c.v === 'NA' ? "'NA'" : String(c.v);
+            return '<button type="button" class="pill-btn btn-sm' + (sel ? ' selected' : '') + '" ' + (editable ? '' : 'disabled') +
+              ' onclick="ExerciseUI.setReadiness(\'' + UI.escapeHtml(ex.exerciseId) + '\',\'' + UI.escapeHtml(ind.id) + '\',' + valArg + ')">' + UI.escapeHtml(c.lbl) + '</button>';
+          }).join('') +
+          '</div></div>';
+      }
+      html += '</div>';
+    }
+    return html;
+  },
+
+  setReadiness: function(exId, indId, val) {
+    var p = this._workingPayloads[exId];
+    if (!p) return;
+    if (!p.ratings) p.ratings = {};
+    p.ratings[indId] = val;
+    this._touchDraft(exId);
+    ParticipantView.renderCurrentExercise();
+  },
+
+  // -------------------------------------------------------------------------
+  // 8. CASE SIMULATION (Sesi 3 — Simulator Kesehatan Proyek)
+  // -------------------------------------------------------------------------
+  _renderCaseSimulation: function(ex, payload, editable) {
+    var cfg = ex.configuration || {};
+    var cd = cfg.caseData || {};
+    var activeTab = this._activeSubTab[ex.exerciseId] || 'overview';
+    var fin = cd.financial || {};
+    var devRp = (fin.actualSpend || 0) - (fin.plannedSpend || 0);
+    var devPts = (fin.actualPct || 0) - (fin.plannedPct || 0);
+
+    var html = '<div class="callout warning"><div class="callout-title">' + UI.escapeHtml(cd.projectName || 'Studi Kasus Fiktif') + '</div>' +
+      '<p style="margin:0;">' + UI.escapeHtml(cd.isFictionalNotice || '') + '</p></div>';
+
+    // Tab data studi kasus
+    var caseTabs = [
+      { id: 'overview', label: 'Informasi Umum' },
+      { id: 'program', label: 'Program' },
+      { id: 'financial', label: 'Keuangan' },
+      { id: 'team', label: 'Tim' },
+      { id: 'partnership', label: 'Kemitraan' },
+      { id: 'risk_accountability', label: 'Risiko & Akuntabilitas' }
+    ];
+    html += '<div class="tabs" role="tablist">' +
+      caseTabs.map(function(t) {
+        return '<button type="button" class="tab-btn' + (activeTab === t.id ? ' active' : '') + '" role="tab" aria-selected="' + (activeTab === t.id) + '" ' +
+          'onclick="ExerciseUI.setSubTab(\'' + UI.escapeHtml(ex.exerciseId) + '\',\'' + t.id + '\')">' + UI.escapeHtml(t.label) + '</button>';
+      }).join('') +
+    '</div>';
+
+    if (activeTab === 'overview') {
+      var ov = cd.overview || {};
+      html += '<div class="grid-3" style="margin-bottom:14px;">' +
+        '<div class="kpi-box"><div class="kpi-label">Durasi & Waktu Berjalan</div><div class="kpi-value" style="font-size:1.25rem;">' + UI.escapeHtml(ov.elapsed) + '</div><div class="kpi-sub">Total durasi: ' + UI.escapeHtml(ov.duration) + '</div></div>' +
+        '<div class="kpi-box"><div class="kpi-label">Total Anggaran</div><div class="kpi-value" style="font-size:1.25rem;">' + UI.formatRupiah(ov.totalBudget) + '</div><div class="kpi-sub">' + UI.escapeHtml(ov.partnersCount) + '</div></div>' +
+        '<div class="kpi-box"><div class="kpi-label">Wilayah & Tim</div><div class="kpi-value" style="font-size:1.25rem;">' + UI.escapeHtml(ov.interventionAreas) + '</div><div class="kpi-sub">' + UI.escapeHtml(ov.staffCount) + '</div></div>' +
+      '</div>';
+      html += Charts.renderGroupedBar(cd.performanceMetrics || [], { title: 'Perbandingan Target Periode Berjalan vs Realisasi Kumulatif' });
+    } else if (activeTab === 'financial') {
+      html += '<div class="grid-4" style="margin-bottom:14px;">' +
+        '<div class="kpi-box"><div class="kpi-label">Anggaran Total</div><div class="kpi-value" style="font-size:1.15rem;">' + UI.formatRupiah(fin.totalBudget) + '</div></div>' +
+        '<div class="kpi-box"><div class="kpi-label">Rencana Periode (55%)</div><div class="kpi-value" style="font-size:1.15rem;">' + UI.formatRupiah(fin.plannedSpend) + '</div></div>' +
+        '<div class="kpi-box"><div class="kpi-label">Realisasi (72%)</div><div class="kpi-value" style="font-size:1.15rem;color:var(--red-risk);">' + UI.formatRupiah(fin.actualSpend) + '</div><div class="kpi-sub">Deviasi +' + UI.formatRupiah(devRp) + ' (+' + devPts + ' poin %)</div></div>' +
+        '<div class="kpi-box"><div class="kpi-label">Sisa Anggaran</div><div class="kpi-value" style="font-size:1.15rem;">' + UI.formatRupiah(fin.remainingBudget) + '</div><div class="kpi-sub">Untuk 12 bulan tersisa</div></div>' +
+      '</div>';
+      html += '<div class="card-muted"><ul>' + ((cd.tabs && cd.tabs.financial) || []).map(function(x) { return '<li>' + UI.escapeHtml(x) + '</li>'; }).join('') + '</ul></div>';
+    } else {
+      var list = (cd.tabs && cd.tabs[activeTab]) || [];
+      html += '<div class="card-muted"><ul>' + list.map(function(x) { return '<li>' + UI.escapeHtml(x) + '</li>'; }).join('') + '</ul></div>';
+    }
+
+    // Informasi tambahan bertahap dari fasilitator
+    if (cfg.progressiveUpdates && cfg.progressiveUpdates.length) {
+      html += '<div class="card-muted" style="border-left:4px solid var(--blue-analysis);"><h4>Informasi Bertahap yang Terbuka</h4>';
+      cfg.progressiveUpdates.forEach(function(up) {
+        html += '<div style="margin-bottom:8px;"><strong>' + UI.escapeHtml(up.label) + '</strong><ul>' +
+          up.items.map(function(it) { return '<li>' + UI.escapeHtml(it) + '</li>'; }).join('') + '</ul></div>';
+      });
+      html += '</div>';
+    }
+
+    // Form Penilaian 7 Dimensi Kesehatan Proyek
+    html += '<h4 style="margin:18px 0 10px;">Penilaian 7 Dimensi Kesehatan Proyek (Berbasis Bukti)</h4>';
+    var dims = cfg.dimensions || [];
+    var statuses = [
+      { id: 'hijau', label: '● Hijau — Sesuai jalur' },
+      { id: 'kuning', label: '▲ Kuning — Perlu perhatian' },
+      { id: 'merah', label: '◆ Merah — Berisiko tinggi' },
+      { id: 'abu_abu', label: '? Abu-abu — Belum cukup data' }
+    ];
+
+    for (var i = 0; i < dims.length; i++) {
+      var dim = dims[i];
+      var a = (payload.assessments && payload.assessments[dim.id]) || {};
+      html += '<div class="card-muted" style="margin-bottom:14px;">' +
+        '<h4 style="margin-bottom:8px;">' + (i + 1) + '. ' + UI.escapeHtml(dim.label) + '</h4>' +
+        '<div class="pill-group" style="margin-bottom:12px;">' +
+        statuses.map(function(st) {
+          return '<button type="button" class="pill-btn btn-sm status-' + st.id + (a.status === st.id ? ' selected' : '') + '" ' + (editable ? '' : 'disabled') +
+            ' onclick="ExerciseUI.setHealthField(\'' + UI.escapeHtml(ex.exerciseId) + '\',\'' + UI.escapeHtml(dim.id) + '\',\'status\',\'' + st.id + '\',true)">' + UI.escapeHtml(st.label) + '</button>';
+        }).join('') +
+        '</div>' +
+        '<div class="grid-2">' +
+          '<div class="field"><label>Bukti / alasan penilaian *</label><textarea ' + (editable ? '' : 'disabled') + ' oninput="ExerciseUI.setHealthField(\'' + UI.escapeHtml(ex.exerciseId) + '\',\'' + UI.escapeHtml(dim.id) + '\',\'evidence\',this.value,false)">' + UI.escapeHtml(a.evidence || '') + '</textarea></div>' +
+          '<div class="field"><label>Informasi tambahan yang dibutuhkan' + (a.status === 'abu_abu' ? ' * (Wajib untuk Abu-abu)' : '') + '</label><textarea ' + (editable ? '' : 'disabled') + ' oninput="ExerciseUI.setHealthField(\'' + UI.escapeHtml(ex.exerciseId) + '\',\'' + UI.escapeHtml(dim.id) + '\',\'neededInfo\',this.value,false)">' + UI.escapeHtml(a.neededInfo || '') + '</textarea></div>' +
+          '<div class="field"><label>Potensi dampak</label><input type="text" value="' + UI.escapeHtml(a.potentialImpact || '') + '" ' + (editable ? '' : 'disabled') + ' oninput="ExerciseUI.setHealthField(\'' + UI.escapeHtml(ex.exerciseId) + '\',\'' + UI.escapeHtml(dim.id) + '\',\'potentialImpact\',this.value,false)"></div>' +
+          '<div class="field"><label>Tindakan yang disarankan' + (a.status === 'merah' ? ' * (Wajib untuk Merah)' : '') + '</label><input type="text" value="' + UI.escapeHtml(a.recommendedAction || '') + '" ' + (editable ? '' : 'disabled') + ' oninput="ExerciseUI.setHealthField(\'' + UI.escapeHtml(ex.exerciseId) + '\',\'' + UI.escapeHtml(dim.id) + '\',\'recommendedAction\',this.value,false)"></div>' +
+        '</div>' +
+      '</div>';
+    }
+    return html;
+  },
+
+  setSubTab: function(exId, tabId) {
+    this._activeSubTab[exId] = tabId;
+    ParticipantView.renderCurrentExercise();
+  },
+
+  setHealthField: function(exId, dimId, key, val, shouldRender) {
+    var p = this._workingPayloads[exId];
+    if (!p) return;
+    if (!p.assessments) p.assessments = {};
+    if (!p.assessments[dimId]) p.assessments[dimId] = {};
+    p.assessments[dimId][key] = val;
+    this._touchDraft(exId);
+    if (shouldRender) ParticipantView.renderCurrentExercise();
+  },
+
+  // -------------------------------------------------------------------------
+  // 9. DYNAMIC TABLE (Sesi 3 — Rencana Tindakan Korektif)
+  // -------------------------------------------------------------------------
+  _renderDynamicTable: function(ex, payload, editable) {
+    var cfg = ex.configuration || {};
+    var cols = cfg.columns || [];
+    var rows = payload.rows || [];
+    var prioCount = rows.filter(function(r) { return r.isPriority; }).length;
+    var maxPrio = cfg.requirePriorities || 3;
+
+    var html = '<div class="callout info" style="margin-top:0;">Tindakan prioritas dipilih: <strong>' + prioCount + ' / ' + maxPrio + '</strong>. ' +
+      (editable ? '<button type="button" class="btn btn-secondary btn-sm" style="margin-left:10px;" onclick="ExerciseUI.addCapRow(\'' + UI.escapeHtml(ex.exerciseId) + '\')">+ Tambah Baris Tindakan</button>' : '') +
+    '</div>';
+
+    for (var i = 0; i < rows.length; i++) {
+      var r = rows[i];
+      html += '<div class="card-muted">' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;">' +
+          '<strong>Tindakan #' + (i + 1) + '</strong>' +
+          '<div class="btn-row">' +
+            '<label style="display:inline-flex;align-items:center;gap:6px;margin:0;cursor:pointer;font-weight:600;font-size:0.88rem;">' +
+              '<input type="checkbox" ' + (r.isPriority ? 'checked' : '') + ' ' + (editable ? '' : 'disabled') +
+              ' onchange="ExerciseUI.toggleCapPriority(\'' + UI.escapeHtml(ex.exerciseId) + '\',' + i + ',this.checked,' + maxPrio + ')"> Prioritas Kelompok' +
+            '</label>' +
+            (editable && rows.length > 1 ? '<button type="button" class="btn btn-secondary btn-sm" onclick="ExerciseUI.removeCapRow(\'' + UI.escapeHtml(ex.exerciseId) + '\',' + i + ')">Hapus</button>' : '') +
+          '</div>' +
+        '</div>' +
+        '<div class="grid-2">';
+      for (var c = 0; c < cols.length; c++) {
+        var col = cols[c];
+        html += '<div class="field"><label>' + UI.escapeHtml(col.label) + (col.required ? ' *' : '') + '</label>' +
+          '<input type="text" value="' + UI.escapeHtml(r[col.id] || '') + '" ' + (editable ? '' : 'disabled') +
+          ' oninput="ExerciseUI.setCapCell(\'' + UI.escapeHtml(ex.exerciseId) + '\',' + i + ',\'' + UI.escapeHtml(col.id) + '\',this.value)"></div>';
+      }
+      html += '</div></div>';
+    }
+    return html;
+  },
+
+  addCapRow: function(exId) {
+    var p = this._workingPayloads[exId];
+    if (!p || !Array.isArray(p.rows) || p.rows.length >= 12) return;
+    p.rows.push({ id: 'row_' + Date.now(), isPriority: false, issue: '', rootCause: '', action: '', owner: '', stakeholders: '', deadline: '', indicator: '', escalation: '' });
+    this._touchDraft(exId);
+    ParticipantView.renderCurrentExercise();
+  },
+
+  removeCapRow: function(exId, idx) {
+    var p = this._workingPayloads[exId];
+    if (!p || !Array.isArray(p.rows) || p.rows.length <= 1) return;
+    p.rows.splice(idx, 1);
+    this._touchDraft(exId);
+    ParticipantView.renderCurrentExercise();
+  },
+
+  setCapCell: function(exId, idx, colId, val) {
+    var p = this._workingPayloads[exId];
+    if (!p || !p.rows[idx]) return;
+    p.rows[idx][colId] = val;
+    this._touchDraft(exId);
+  },
+
+  toggleCapPriority: function(exId, idx, checked, maxPrio) {
+    var p = this._workingPayloads[exId];
+    if (!p || !p.rows[idx]) return;
+    if (checked) {
+      var curCount = p.rows.filter(function(r) { return r.isPriority; }).length;
+      if (curCount >= maxPrio) {
+        UI.toast('Maksimal ' + maxPrio + ' tindakan prioritas dapat dipilih.', 'warning');
+        ParticipantView.renderCurrentExercise();
+        return;
+      }
+    }
+    p.rows[idx].isPriority = checked;
+    this._touchDraft(exId);
+    ParticipantView.renderCurrentExercise();
+  },
+
+  // -------------------------------------------------------------------------
+  // 10. BRANCHING SCENARIO (Sesi 4 — 6 Skenario Keputusan Bertahap)
+  // -------------------------------------------------------------------------
+  _renderBranchingScenario: function(ex, payload, editable) {
+    var scenarios = (ex.configuration && ex.configuration.scenarios) || [];
+    var completed = payload.completedScenarios || {};
+    var activeId = payload._activeScenarioId || (scenarios[0] ? scenarios[0].id : null);
+    var activeSc = scenarios.find(function(s) { return s.id === activeId; }) || scenarios[0];
+
+    var html = '<div class="grid-3" style="margin-bottom:16px;">';
+    for (var i = 0; i < scenarios.length; i++) {
+      var sc = scenarios[i];
+      var isDone = Boolean(completed[sc.id]);
+      var isSel = activeSc && sc.id === activeSc.id;
+      html += '<button type="button" class="card-muted" style="text-align:left;cursor:pointer;margin:0;border:2px solid ' + (isSel ? 'var(--green-dark)' : 'var(--border-color)') + ';" ' +
+        'onclick="ExerciseUI.selectScenario(\'' + UI.escapeHtml(ex.exerciseId) + '\',\'' + UI.escapeHtml(sc.id) + '\')">' +
+        '<div style="display:flex;justify-content:space-between;gap:6px;margin-bottom:4px;">' +
+          '<span class="badge ' + (sc.isSafeguarding ? 'badge-red' : 'badge-blue') + '">' + UI.escapeHtml(sc.category) + '</span>' +
+          (isDone ? '<span class="badge badge-green">✓ Selesai</span>' : '') +
+        '</div>' +
+        '<strong style="font-size:0.92rem;">' + UI.escapeHtml(sc.title) + '</strong>' +
+      '</button>';
+    }
+    html += '</div>';
+
+    if (!activeSc) return html;
+
+    var rec = completed[activeSc.id];
+    var path = (rec && rec.path) || (payload._activeScenarioId === activeSc.id && payload._activePath) || [];
+    var stageMap = {};
+    (activeSc.stages || []).forEach(function(st) { stageMap[st.stageId] = st; });
+
+    html += '<div class="card" style="background:var(--bg-offwhite);">' +
+      '<h4>' + UI.escapeHtml(activeSc.title) + '</h4>' +
+      (activeSc.isSafeguarding ? '<div class="callout danger"><strong>Peringatan Safeguarding & Privasi:</strong> Kasus ini sepenuhnya FIKTIF. Jangan menuliskan nama, identitas korban/pelaku, atau kasus nyata pada kolom refleksi.</div>' : '') +
+      '<p><strong>Konteks:</strong> ' + UI.escapeHtml(activeSc.context) + '</p>' +
+      '<div class="callout info"><strong>Informasi Awal:</strong> ' + UI.escapeHtml(activeSc.initialInfo) + '</div>';
+
+    // Render jalur yang sudah dilalui + tahap berikutnya
+    var currentStage = activeSc.stages[0];
+    var finished = false;
+
+    for (var s = 0; s < path.length; s++) {
+      var step = path[s];
+      var stObj = stageMap[step.stageId];
+      if (!stObj) break;
+      var chosenObj = (stObj.choices || []).find(function(c) { return c.choiceId === step.choiceId; });
+      if (!chosenObj) break;
+
+      html += '<div class="card" style="margin-bottom:10px;">' +
+        '<span class="badge badge-green">' + UI.escapeHtml(stObj.title) + '</span>' +
+        '<p style="margin-top:8px;"><strong>Pilihan Anda (' + UI.escapeHtml(chosenObj.choiceId) + '):</strong> ' + UI.escapeHtml(chosenObj.label) + '</p>' +
+        '<div class="callout warning" style="margin-bottom:0;"><strong>Konsekuensi:</strong> ' + UI.escapeHtml(chosenObj.consequence) + '</div>' +
+      '</div>';
+
+      if (chosenObj.isTerminal || !chosenObj.nextStageId) {
+        finished = true;
+        currentStage = null;
+      } else {
+        currentStage = stageMap[chosenObj.nextStageId] || null;
+      }
+    }
+
+    if (!finished && currentStage) {
+      html += '<div class="card" style="border:2px solid var(--green-primary);">' +
+        '<h4>' + UI.escapeHtml(currentStage.title) + '</h4>' +
+        '<p>' + UI.escapeHtml(currentStage.prompt) + '</p>' +
+        '<div class="pill-group" style="flex-direction:column;align-items:stretch;">' +
+        (currentStage.choices || []).map(function(ch) {
+          return '<button type="button" class="pill-btn" style="text-align:left;" ' + (editable ? '' : 'disabled') +
+            ' onclick="ExerciseUI.chooseScenarioStep(\'' + UI.escapeHtml(ex.exerciseId) + '\',\'' + UI.escapeHtml(activeSc.id) + '\',\'' + UI.escapeHtml(currentStage.stageId) + '\',\'' + UI.escapeHtml(ch.choiceId) + '\',' + Boolean(ch.isTerminal) + ')">' +
+            '<strong>Pilihan ' + UI.escapeHtml(ch.choiceId) + ':</strong> ' + UI.escapeHtml(ch.label) +
+          '</button>';
+        }).join('') +
+        '</div></div>';
+    } else if (finished) {
+      var refVal = (completed[activeSc.id] && completed[activeSc.id].reflection) || '';
+      html += '<div class="callout"><div class="callout-title">Skenario Selesai</div><p style="margin:0;">Anda telah menyelesaikan simulasi ini. Catat refleksi singkat Anda lalu kirim jawaban (atau coba skenario lainnya).</p></div>' +
+        '<div class="field"><label>Refleksi pembelajaran dari skenario ini (opsional)</label>' +
+          '<textarea ' + (editable ? '' : 'disabled') + ' oninput="ExerciseUI.setScenarioReflection(\'' + UI.escapeHtml(ex.exerciseId) + '\',\'' + UI.escapeHtml(activeSc.id) + '\',this.value)">' + UI.escapeHtml(refVal) + '</textarea></div>' +
+        (editable ? '<button type="button" class="btn btn-secondary btn-sm" onclick="ExerciseUI.resetScenario(\'' + UI.escapeHtml(ex.exerciseId) + '\',\'' + UI.escapeHtml(activeSc.id) + '\')">Ulangi Skenario Ini</button>' : '');
+    }
+
+    html += '</div>';
+    return html;
+  },
+
+  selectScenario: function(exId, scId) {
+    var p = this._workingPayloads[exId];
+    if (!p) return;
+    p._activeScenarioId = scId;
+    p._activePath = (p.completedScenarios && p.completedScenarios[scId]) ? p.completedScenarios[scId].path.slice() : [];
+    ParticipantView.renderCurrentExercise();
+  },
+
+  chooseScenarioStep: function(exId, scId, stageId, choiceId, isTerminal) {
+    var p = this._workingPayloads[exId];
+    if (!p) return;
+    if (!p.completedScenarios) p.completedScenarios = {};
+    if (p._activeScenarioId !== scId) {
+      p._activeScenarioId = scId;
+      p._activePath = [];
+    }
+    p._activePath = (p._activePath || []).concat([{ stageId: stageId, choiceId: choiceId }]);
+    if (isTerminal) {
+      p.completedScenarios[scId] = { path: p._activePath.slice(), reflection: '' };
+    }
+    this._touchDraft(exId);
+    ParticipantView.renderCurrentExercise();
+  },
+
+  setScenarioReflection: function(exId, scId, val) {
+    var p = this._workingPayloads[exId];
+    if (!p || !p.completedScenarios || !p.completedScenarios[scId]) return;
+    p.completedScenarios[scId].reflection = val;
+    this._touchDraft(exId);
+  },
+
+  resetScenario: function(exId, scId) {
+    var p = this._workingPayloads[exId];
+    if (!p) return;
+    if (p.completedScenarios) delete p.completedScenarios[scId];
+    p._activeScenarioId = scId;
+    p._activePath = [];
+    this._touchDraft(exId);
+    ParticipantView.renderCurrentExercise();
+  },
+
+  // -------------------------------------------------------------------------
+  // 11. RISK MATRIX 5x5 (Sesi 4)
+  // -------------------------------------------------------------------------
+  _renderRiskMatrix: function(ex, payload, editable) {
+    var cfg = ex.configuration || {};
+    var thresholds = cfg.thresholds || { lowMax: 4, mediumMax: 14, highMin: 15 };
+    var risks = payload.risks || [];
+
+    var html = '<div class="callout info" style="margin-top:0;">' +
+      '<strong>Catatan Ambang Pembelajaran:</strong> Rendah (1–' + thresholds.lowMax + '), Sedang (' + (thresholds.lowMax + 1) + '–' + thresholds.mediumMax + '), Tinggi (' + thresholds.highMin + '–25). ' +
+      UI.escapeHtml(thresholds.note || '') +
+    '</div>';
+
+    // Pratinjau matriks 5×5 langsung
+    html += Charts.renderRiskMatrix5x5(risks, thresholds, 'Pratinjau Peta Risiko 5×5 (A = Awal, B = Setelah Mitigasi)');
+
+    for (var i = 0; i < risks.length; i++) {
+      var r = risks[i];
+      var s1 = Number(r.probBefore || 1) * Number(r.impactBefore || 1);
+      var s2 = Number(r.probAfter || 1) * Number(r.impactAfter || 1);
+      var increased = s2 > s1;
+
+      html += '<div class="card-muted">' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">' +
+          '<strong>Risiko #' + (i + 1) + ' (Skor Awal: ' + s1 + ' → Setelah Mitigasi: ' + s2 + ')</strong>' +
+          (editable && risks.length > 1 ? '<button type="button" class="btn btn-secondary btn-sm" onclick="ExerciseUI.removeRisk(' + '\'' + UI.escapeHtml(ex.exerciseId) + '\',' + i + ')">Hapus</button>' : '') +
+        '</div>' +
+        '<div class="grid-2">' +
+          '<div class="field"><label>Deskripsi risiko *</label><input type="text" value="' + UI.escapeHtml(r.description || '') + '" ' + (editable ? '' : 'disabled') + ' oninput="ExerciseUI.setRiskField(\'' + UI.escapeHtml(ex.exerciseId) + '\',' + i + ',\'description\',this.value,false)"></div>' +
+          '<div class="field"><label>Penyebab risiko</label><input type="text" value="' + UI.escapeHtml(r.cause || '') + '" ' + (editable ? '' : 'disabled') + ' oninput="ExerciseUI.setRiskField(\'' + UI.escapeHtml(ex.exerciseId) + '\',' + i + ',\'cause\',this.value,false)"></div>' +
+          '<div class="field"><label>Dampak potensial</label><input type="text" value="' + UI.escapeHtml(r.impactDescription || '') + '" ' + (editable ? '' : 'disabled') + ' oninput="ExerciseUI.setRiskField(\'' + UI.escapeHtml(ex.exerciseId) + '\',' + i + ',\'impactDescription\',this.value,false)"></div>' +
+          '<div class="field"><label>Sinyal peringatan dini</label><input type="text" value="' + UI.escapeHtml(r.earlyWarning || '') + '" ' + (editable ? '' : 'disabled') + ' oninput="ExerciseUI.setRiskField(\'' + UI.escapeHtml(ex.exerciseId) + '\',' + i + ',\'earlyWarning\',this.value,false)"></div>' +
+        '</div>' +
+        '<div class="grid-2">' +
+          '<div class="field"><label>Kemungkinan Awal (1–5)</label><select ' + (editable ? '' : 'disabled') + ' onchange="ExerciseUI.setRiskField(\'' + UI.escapeHtml(ex.exerciseId) + '\',' + i + ',\'probBefore\',Number(this.value),true)">' + this._scaleOpts(cfg.probabilityScale, r.probBefore) + '</select></div>' +
+          '<div class="field"><label>Dampak Awal (1–5)</label><select ' + (editable ? '' : 'disabled') + ' onchange="ExerciseUI.setRiskField(\'' + UI.escapeHtml(ex.exerciseId) + '\',' + i + ',\'impactBefore\',Number(this.value),true)">' + this._scaleOpts(cfg.impactScale, r.impactBefore) + '</select></div>' +
+        '</div>' +
+        '<div class="field"><label>Rencana mitigasi *</label><textarea ' + (editable ? '' : 'disabled') + ' oninput="ExerciseUI.setRiskField(\'' + UI.escapeHtml(ex.exerciseId) + '\',' + i + ',\'mitigation\',this.value,false)">' + UI.escapeHtml(r.mitigation || '') + '</textarea></div>' +
+        '<div class="grid-3">' +
+          '<div class="field"><label>Kemungkinan Setelah Mitigasi (1–5)</label><select ' + (editable ? '' : 'disabled') + ' onchange="ExerciseUI.setRiskField(\'' + UI.escapeHtml(ex.exerciseId) + '\',' + i + ',\'probAfter\',Number(this.value),true)">' + this._scaleOpts(cfg.probabilityScale, r.probAfter) + '</select></div>' +
+          '<div class="field"><label>Dampak Setelah Mitigasi (1–5)</label><select ' + (editable ? '' : 'disabled') + ' onchange="ExerciseUI.setRiskField(\'' + UI.escapeHtml(ex.exerciseId) + '\',' + i + ',\'impactAfter\',Number(this.value),true)">' + this._scaleOpts(cfg.impactScale, r.impactAfter) + '</select></div>' +
+          '<div class="field"><label>Penanggung jawab</label><input type="text" value="' + UI.escapeHtml(r.owner || '') + '" ' + (editable ? '' : 'disabled') + ' oninput="ExerciseUI.setRiskField(\'' + UI.escapeHtml(ex.exerciseId) + '\',' + i + ',\'owner\',this.value,false)"></div>' +
+        '</div>' +
+        (increased ? '<div class="callout warning"><strong>Perhatian:</strong> Skor setelah mitigasi meningkat (' + s1 + ' → ' + s2 + '). Jika hal ini karena informasi atau risiko baru, jelaskan di bawah ini:<input type="text" style="margin-top:8px;" placeholder="Penjelasan mengapa skor risiko meningkat..." value="' + UI.escapeHtml(r.increaseExplanation || '') + '" ' + (editable ? '' : 'disabled') + ' oninput="ExerciseUI.setRiskField(\'' + UI.escapeHtml(ex.exerciseId) + '\',' + i + ',\'increaseExplanation\',this.value,false)"></div>' : '') +
+        '<label style="display:flex;align-items:center;gap:8px;font-size:0.88rem;cursor:pointer;"><input type="checkbox" ' + (r.isEscalationMandatory ? 'checked' : '') + ' ' + (editable ? '' : 'disabled') + ' onchange="ExerciseUI.setRiskField(\'' + UI.escapeHtml(ex.exerciseId) + '\',' + i + ',\'isEscalationMandatory\',this.checked,false)"> Termasuk risiko keselamatan / safeguarding / dugaan fraud / risiko berat (wajib eskalasi organisasi terlepas dari skor)</label>' +
+      '</div>';
+    }
+
+    if (editable && risks.length < 5) {
+      html += '<button type="button" class="btn btn-secondary btn-sm" onclick="ExerciseUI.addRisk(\'' + UI.escapeHtml(ex.exerciseId) + '\')">+ Tambah Risiko Lain</button>';
+    }
+    return html;
+  },
+
+  _scaleOpts: function(scale, cur) {
+    return (scale || [{ value: 1, label: '1' }, { value: 2, label: '2' }, { value: 3, label: '3' }, { value: 4, label: '4' }, { value: 5, label: '5' }]).map(function(s) {
+      return '<option value="' + s.value + '"' + (Number(cur) === s.value ? ' selected' : '') + '>' + UI.escapeHtml(s.label) + '</option>';
+    }).join('');
+  },
+
+  setRiskField: function(exId, idx, key, val, shouldRender) {
+    var p = this._workingPayloads[exId];
+    if (!p || !p.risks[idx]) return;
+    p.risks[idx][key] = val;
+    this._touchDraft(exId);
+    if (shouldRender) ParticipantView.renderCurrentExercise();
+  },
+
+  addRisk: function(exId) {
+    var p = this._workingPayloads[exId];
+    if (!p) return;
+    p.risks.push({
+      id: 'risk_' + Date.now(), description: '', cause: '', impactDescription: '',
+      probBefore: 3, impactBefore: 3, mitigation: '', probAfter: 2, impactAfter: 3,
+      owner: '', earlyWarning: '', isEscalationMandatory: false, increaseExplanation: ''
+    });
+    this._touchDraft(exId);
+    ParticipantView.renderCurrentExercise();
+  },
+
+  removeRisk: function(exId, idx) {
+    var p = this._workingPayloads[exId];
+    if (!p || p.risks.length <= 1) return;
+    p.risks.splice(idx, 1);
+    this._touchDraft(exId);
+    ParticipantView.renderCurrentExercise();
+  },
+
+  // -------------------------------------------------------------------------
+  // 12. ROLE MATRIX (Sesi 5 — Praktik Saat Ini vs Kondisi yang Diharapkan)
+  // -------------------------------------------------------------------------
+  _renderRoleMatrix: function(ex, payload, editable) {
+    var cfg = ex.configuration || {};
+    var sits = cfg.situations || [];
+    var parties = cfg.parties || [];
+    var activeSitId = this._activeSubTab[ex.exerciseId + '_sit'] || (sits[0] ? sits[0].id : '');
+    var activeTab = this._activeSubTab[ex.exerciseId + '_tab'] || 'current';
+
+    var entry = (payload.situations && payload.situations[activeSitId]) || {
+      current: { executor: '', accountable: '', decider: '', consulted: [], informed: [], authorityBasis: '' },
+      expected: { executor: '', accountable: '', decider: '', consulted: [], informed: [], authorityBasis: '' },
+      commonIssue: '', proposedChange: ''
+    };
+    var tabObj = entry[activeTab] || { executor: '', accountable: '', decider: '', consulted: [], informed: [], authorityBasis: '' };
+
+    var partyOptions = function(cur) {
+      return '<option value="">— Pilih pihak —</option>' + parties.map(function(pt) {
+        return '<option value="' + UI.escapeHtml(pt) + '"' + (cur === pt ? ' selected' : '') + '>' + UI.escapeHtml(pt) + '</option>';
+      }).join('');
+    };
+
+    var html = '<div class="callout warning" style="margin-top:0;">Hasil pemetaan ini merupakan persepsi dan usulan diskusi kelompok. Penetapan kewenangan resmi memerlukan validasi manajemen dan kebijakan Penabulu.</div>';
+
+    html += '<div class="field"><label for="rm-sit-select">Pilih Situasi Kewenangan (' + Object.keys(payload.situations || {}).length + '/' + sits.length + ' telah diisi)</label>' +
+      '<select id="rm-sit-select" onchange="ExerciseUI.setRoleMatrixSit(\'' + UI.escapeHtml(ex.exerciseId) + '\',this.value)">' +
+      sits.map(function(s, i) {
+        var filled = payload.situations && payload.situations[s.id] && payload.situations[s.id].current && payload.situations[s.id].current.decider;
+        return '<option value="' + UI.escapeHtml(s.id) + '"' + (s.id === activeSitId ? ' selected' : '') + '>' + (i + 1) + '. ' + UI.escapeHtml(s.title) + (filled ? ' ✓' : '') + '</option>';
+      }).join('') +
+    '</select></div>';
+
+    html += '<div class="tabs">' +
+      '<button type="button" class="tab-btn' + (activeTab === 'current' ? ' active' : '') + '" onclick="ExerciseUI.setRoleMatrixTab(\'' + UI.escapeHtml(ex.exerciseId) + '\',\'current\')">Tab A — Praktik Saat Ini</button>' +
+      '<button type="button" class="tab-btn' + (activeTab === 'expected' ? ' active' : '') + '" onclick="ExerciseUI.setRoleMatrixTab(\'' + UI.escapeHtml(ex.exerciseId) + '\',\'expected\')">Tab B — Kondisi yang Diharapkan</button>' +
+    '</div>';
+
+    html += '<div class="card-muted">' +
+      '<div class="grid-3">' +
+        '<div class="field"><label>Siapa yang melaksanakan?</label><select ' + (editable ? '' : 'disabled') + ' onchange="ExerciseUI.setRoleField(\'' + UI.escapeHtml(ex.exerciseId) + '\',\'' + UI.escapeHtml(activeSitId) + '\',\'' + activeTab + '\',\'executor\',this.value)">' + partyOptions(tabObj.executor) + '</select></div>' +
+        '<div class="field"><label>Siapa yang bertanggung jawab atas hasil?</label><select ' + (editable ? '' : 'disabled') + ' onchange="ExerciseUI.setRoleField(\'' + UI.escapeHtml(ex.exerciseId) + '\',\'' + UI.escapeHtml(activeSitId) + '\',\'' + activeTab + '\',\'accountable\',this.value)">' + partyOptions(tabObj.accountable) + '</select></div>' +
+        '<div class="field"><label>Pemegang keputusan utama (pilih satu) *</label><select ' + (editable ? '' : 'disabled') + ' onchange="ExerciseUI.setRoleField(\'' + UI.escapeHtml(ex.exerciseId) + '\',\'' + UI.escapeHtml(activeSitId) + '\',\'' + activeTab + '\',\'decider\',this.value)">' + partyOptions(tabObj.decider) + '</select></div>' +
+      '</div>' +
+      '<div class="field"><label>Pihak yang dikonsultasikan (boleh lebih dari satu)</label><div class="pill-group">' +
+        parties.map(function(pt) {
+          var sel = (tabObj.consulted || []).indexOf(pt) !== -1;
+          return '<button type="button" class="pill-btn btn-sm' + (sel ? ' selected' : '') + '" ' + (editable ? '' : 'disabled') +
+            ' onclick="ExerciseUI.toggleRoleMulti(\'' + UI.escapeHtml(ex.exerciseId) + '\',\'' + UI.escapeHtml(activeSitId) + '\',\'' + activeTab + '\',\'consulted\',\'' + UI.escapeHtml(pt) + '\')">' + UI.escapeHtml(pt) + '</button>';
+        }).join('') +
+      '</div></div>' +
+      '<div class="field"><label>Pihak yang diinformasikan (boleh lebih dari satu)</label><div class="pill-group">' +
+        parties.map(function(pt) {
+          var sel = (tabObj.informed || []).indexOf(pt) !== -1;
+          return '<button type="button" class="pill-btn btn-sm' + (sel ? ' selected' : '') + '" ' + (editable ? '' : 'disabled') +
+            ' onclick="ExerciseUI.toggleRoleMulti(\'' + UI.escapeHtml(ex.exerciseId) + '\',\'' + UI.escapeHtml(activeSitId) + '\',\'' + activeTab + '\',\'informed\',\'' + UI.escapeHtml(pt) + '\')">' + UI.escapeHtml(pt) + '</button>';
+        }).join('') +
+      '</div></div>' +
+      '<div class="field"><label>Apa dasar kewenangannya? (kontrak, SOP, delegasi, atau belum tertulis)</label>' +
+        '<input type="text" value="' + UI.escapeHtml(tabObj.authorityBasis || '') + '" ' + (editable ? '' : 'disabled') +
+        ' oninput="ExerciseUI.setRoleField(\'' + UI.escapeHtml(ex.exerciseId) + '\',\'' + UI.escapeHtml(activeSitId) + '\',\'' + activeTab + '\',\'authorityBasis\',this.value)"></div>' +
+    '</div>';
+
+    html += '<div class="grid-2">' +
+      '<div class="field"><label>Persoalan yang sering terjadi pada situasi ini</label><textarea ' + (editable ? '' : 'disabled') + ' oninput="ExerciseUI.setRoleRootField(\'' + UI.escapeHtml(ex.exerciseId) + '\',\'' + UI.escapeHtml(activeSitId) + '\',\'commonIssue\',this.value)">' + UI.escapeHtml(entry.commonIssue || '') + '</textarea></div>' +
+      '<div class="field"><label>Perubahan yang diusulkan kelompok</label><textarea ' + (editable ? '' : 'disabled') + ' oninput="ExerciseUI.setRoleRootField(\'' + UI.escapeHtml(ex.exerciseId) + '\',\'' + UI.escapeHtml(activeSitId) + '\',\'proposedChange\',this.value)">' + UI.escapeHtml(entry.proposedChange || '') + '</textarea></div>' +
+    '</div>';
+
+    return html;
+  },
+
+  _ensureRoleSit: function(exId, sitId) {
+    var p = this._workingPayloads[exId];
+    if (!p.situations) p.situations = {};
+    if (!p.situations[sitId]) {
+      p.situations[sitId] = {
+        current: { executor: '', accountable: '', decider: '', consulted: [], informed: [], authorityBasis: '' },
+        expected: { executor: '', accountable: '', decider: '', consulted: [], informed: [], authorityBasis: '' },
+        commonIssue: '', proposedChange: ''
+      };
+    }
+    return p.situations[sitId];
+  },
+
+  setRoleMatrixSit: function(exId, sitId) {
+    this._activeSubTab[exId + '_sit'] = sitId;
+    ParticipantView.renderCurrentExercise();
+  },
+
+  setRoleMatrixTab: function(exId, tab) {
+    this._activeSubTab[exId + '_tab'] = tab;
+    ParticipantView.renderCurrentExercise();
+  },
+
+  setRoleField: function(exId, sitId, tab, field, val) {
+    var s = this._ensureRoleSit(exId, sitId);
+    s[tab][field] = val;
+    this._touchDraft(exId);
+  },
+
+  setRoleRootField: function(exId, sitId, field, val) {
+    var s = this._ensureRoleSit(exId, sitId);
+    s[field] = val;
+    this._touchDraft(exId);
+  },
+
+  toggleRoleMulti: function(exId, sitId, tab, field, party) {
+    var s = this._ensureRoleSit(exId, sitId);
+    var arr = s[tab][field] || [];
+    var idx = arr.indexOf(party);
+    if (idx === -1) arr.push(party); else arr.splice(idx, 1);
+    s[tab][field] = arr;
+    this._touchDraft(exId);
+    ParticipantView.renderCurrentExercise();
+  },
+
+  // -------------------------------------------------------------------------
+  // 13. IDEA WALL (Sesi 5 — Dinding Gagasan & Pemilihan Maks 3 Suara)
+  // -------------------------------------------------------------------------
+  _renderIdeaWall: function(ex) {
+    var data = AppState.ideaResults;
+    var cfg = ex.configuration || {};
+    var cats = cfg.categories || [];
+    var isOpen = ex.control && ex.control.accessStatus === 'open';
+    var votingOpen = Boolean(data && data.votingOpen);
+    var myVotesCount = data && data.myActiveVotes ? data.myActiveVotes.length : 0;
+
+    var html = '<div class="card">' +
+      '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;">' +
+        '<div><span class="badge badge-green">Dinding Gagasan Anonim</span> ' + UI.statusBadge(ex.control ? ex.control.accessStatus : 'locked') +
+        ' <span class="badge ' + (votingOpen ? 'badge-blue' : 'badge-gray') + '">' + (votingOpen ? 'Pemilihan Terbuka (' + myVotesCount + '/3 suara)' : 'Pemilihan Belum Dibuka') + '</span></div>' +
+        '<button type="button" class="btn btn-secondary btn-sm" onclick="ParticipantView.refreshIdeas()">Segarkan Gagasan</button>' +
+      '</div>' +
+      '<h3>' + UI.escapeHtml(ex.exerciseTitle) + '</h3>' +
+      '<p style="color:var(--text-secondary);">' + UI.escapeHtml(cfg.promptQuestion || ex.instructions) + '</p>';
+
+    if (isOpen) {
+      html += '<div class="card-muted">' +
+        '<div class="grid-2">' +
+          '<div class="field"><label for="idea-cat">Kategori Gagasan</label><select id="idea-cat">' +
+            cats.map(function(c) { return '<option value="' + UI.escapeHtml(c) + '">' + UI.escapeHtml(c) + '</option>'; }).join('') +
+          '</select></div>' +
+          '<div class="field"><label for="idea-text">Usulan Perbaikan Organisasi *</label><textarea id="idea-text" placeholder="Tuliskan gagasan konkret untuk memperkuat sistem dukungan PM di Penabulu..."></textarea></div>' +
+        '</div>' +
+        '<button type="button" class="btn btn-primary" onclick="ExerciseUI.submitNewIdea()">Kirim Gagasan (Anonim)</button>' +
+        '<p style="font-size:0.82rem;color:var(--text-secondary);margin:8px 0 0;">Gagasan Anda akan tampil di papan bersama setelah disetujui fasilitator.</p>' +
+      '</div>';
+    }
+
+    if (data && data.myPendingIdeas && data.myPendingIdeas.length) {
+      html += '<div class="callout warning"><strong>Gagasan Anda yang Menunggu Moderasi (' + data.myPendingIdeas.length + '):</strong><ul>' +
+        data.myPendingIdeas.map(function(it) { return '<li>[' + UI.escapeHtml(it.category) + '] ' + UI.escapeHtml(it.ideaText) + '</li>'; }).join('') +
+      '</ul></div>';
+    }
+
+    if (!data) {
+      html += UI.loadingCard('Memuat dinding gagasan...');
+    } else if (!data.approvedIdeas || data.approvedIdeas.length === 0) {
+      html += UI.emptyState('Belum ada gagasan yang ditampilkan', 'Kirimkan gagasan Anda di atas. Gagasan akan muncul setelah disetujui fasilitator.');
+    } else {
+      html += '<div class="grid-3" style="margin:14px 0;">' +
+        '<div class="kpi-box"><div class="kpi-label">Gagasan Disetujui</div><div class="kpi-value">' + data.totalApprovedIdeas + '</div></div>' +
+        '<div class="kpi-box"><div class="kpi-label">Partisipasi Peserta</div><div class="kpi-value">' + data.totalParticipantsEngaged + '</div></div>' +
+        '<div class="kpi-box"><div class="kpi-label">Suara Anda Terpakai</div><div class="kpi-value">' + myVotesCount + ' / 3</div></div>' +
+      '</div>';
+
+      html += '<div style="display:grid;gap:10px;">';
+      data.approvedIdeas.forEach(function(idea) {
+        var btnHtml = '';
+        if (votingOpen) {
+          btnHtml = idea.votedByMe
+            ? '<button type="button" class="btn btn-primary btn-sm" onclick="ExerciseUI.toggleIdeaVote(\'' + UI.escapeHtml(idea.ideaId) + '\',\'withdraw\')">✓ Dipilih (Cabut)</button>'
+            : '<button type="button" class="btn btn-secondary btn-sm" ' + (myVotesCount >= 3 ? 'disabled' : '') + ' onclick="ExerciseUI.toggleIdeaVote(\'' + UI.escapeHtml(idea.ideaId) + '\',\'vote\')">+ Pilih Gagasan</button>';
+        }
+        html += '<div class="slider-row" style="display:flex;justify-content:space-between;align-items:flex-start;gap:14px;flex-wrap:wrap;">' +
+          '<div style="flex:1;min-width:220px;">' +
+            '<span class="badge badge-blue">' + UI.escapeHtml(idea.category) + '</span>' +
+            (idea.mergedCount ? ' <span class="badge badge-gray">+' + idea.mergedCount + ' gagasan serupa digabung</span>' : '') +
+            '<p style="margin:8px 0 0;font-weight:500;">' + UI.escapeHtml(idea.ideaText) + '</p>' +
+          '</div>' +
+          '<div style="display:flex;align-items:center;gap:10px;">' +
+            '<strong style="font-size:1.1rem;color:var(--green-dark);">' + idea.voteCount + ' suara</strong>' +
+            btnHtml +
+          '</div>' +
+        '</div>';
+      });
+      html += '</div>';
+    }
+
+    html += '</div>';
+    return html;
+  },
+
+  submitNewIdea: function() {
+    var catEl = document.getElementById('idea-cat');
+    var txtEl = document.getElementById('idea-text');
+    var text = txtEl ? txtEl.value.trim() : '';
+    if (text.length < 5) {
+      UI.toast('Tuliskan gagasan minimal 5 karakter.', 'warning');
+      return;
+    }
+    ApiClient.call('submitIdea', [AppState.participantToken, {
+      category: catEl ? catEl.value : 'Lainnya',
+      ideaText: text
+    }]).then(function(res) {
+      if (!res.ok) {
+        UI.toast(res.message || 'Gagal mengirim gagasan.', 'error');
+        return;
+      }
+      UI.toast(res.message || 'Gagasan terkirim!', '');
+      if (txtEl) txtEl.value = '';
+      ParticipantView.refreshIdeas();
+    });
+  },
+
+  toggleIdeaVote: function(ideaId, action) {
+    ApiClient.call('voteForIdea', [AppState.participantToken, ideaId, action]).then(function(res) {
+      if (!res.ok) {
+        UI.toast(res.message || 'Gagal mencatat suara.', 'error');
+        return;
+      }
+      UI.toast(res.message, '');
+      ParticipantView.refreshIdeas();
+    });
+  },
+
+  // -------------------------------------------------------------------------
+  // 14. COMMITMENT FORM (Sesi 6 — Hentikan, Perbaiki, Mulai, Dukungan)
+  // -------------------------------------------------------------------------
+  _renderCommitmentForm: function(ex, payload, editable) {
+    var types = (ex.configuration && ex.configuration.types) || [
+      { id: 'HENTIKAN', label: 'HENTIKAN', subtitle: 'Praktik yang tidak lagi akan saya lakukan' },
+      { id: 'PERBAIKI', label: 'PERBAIKI', subtitle: 'Praktik yang perlu saya tingkatkan' },
+      { id: 'MULAI', label: 'MULAI', subtitle: 'Praktik baru yang akan saya terapkan' },
+      { id: 'DUKUNGAN', label: 'DUKUNGAN', subtitle: 'Dukungan organisasi yang saya butuhkan' }
+    ];
+    var list = payload.commitments || [];
+
+    var html = '';
+    for (var i = 0; i < types.length; i++) {
+      var t = types[i];
+      var item = list[i] || { commitmentType: t.id, actionDescription: '', deadline: '', successIndicator: '', supportRequired: '' };
+      if (!list[i]) list[i] = item;
+      html += '<div class="card-muted">' +
+        '<h4 style="color:var(--green-dark);margin-bottom:2px;">' + UI.escapeHtml(t.label) + '</h4>' +
+        '<p style="font-size:0.86rem;color:var(--text-secondary);margin-bottom:10px;">' + UI.escapeHtml(t.subtitle) + '</p>' +
+        '<div class="field"><label>Deskripsi tindakan konkret</label><textarea ' + (editable ? '' : 'disabled') + ' oninput="ExerciseUI.setCommitField(\'' + UI.escapeHtml(ex.exerciseId) + '\',' + i + ',\'actionDescription\',this.value)">' + UI.escapeHtml(item.actionDescription || '') + '</textarea></div>' +
+        '<div class="grid-3">' +
+          '<div class="field"><label>Tenggat waktu (dalam 30 hari)</label><input type="text" placeholder="Mis. Minggu ke-2" value="' + UI.escapeHtml(item.deadline || '') + '" ' + (editable ? '' : 'disabled') + ' oninput="ExerciseUI.setCommitField(\'' + UI.escapeHtml(ex.exerciseId) + '\',' + i + ',\'deadline\',this.value)"></div>' +
+          '<div class="field"><label>Indikator keberhasilan</label><input type="text" placeholder="Bukti perubahan..." value="' + UI.escapeHtml(item.successIndicator || '') + '" ' + (editable ? '' : 'disabled') + ' oninput="ExerciseUI.setCommitField(\'' + UI.escapeHtml(ex.exerciseId) + '\',' + i + ',\'successIndicator\',this.value)"></div>' +
+          '<div class="field"><label>Pihak yang perlu dilibatkan</label><input type="text" placeholder="Tim proyek / unit lain..." value="' + UI.escapeHtml(item.supportRequired || '') + '" ' + (editable ? '' : 'disabled') + ' oninput="ExerciseUI.setCommitField(\'' + UI.escapeHtml(ex.exerciseId) + '\',' + i + ',\'supportRequired\',this.value)"></div>' +
+        '</div>' +
+      '</div>';
+    }
+    return html;
+  },
+
+  setCommitField: function(exId, idx, key, val) {
+    var p = this._workingPayloads[exId];
+    if (!p || !p.commitments[idx]) return;
+    p.commitments[idx][key] = val;
+    this._touchDraft(exId);
+  },
+
+  // -------------------------------------------------------------------------
+  // HELPERS & SUBMIT / DRAFT
+  // -------------------------------------------------------------------------
+  setField: function(exId, key, val) {
+    if (!this._workingPayloads[exId]) this._workingPayloads[exId] = {};
+    this._workingPayloads[exId][key] = val;
+    this._touchDraft(exId);
+  },
+
+  setFieldAndRender: function(exId, key, val) {
+    this.setField(exId, key, val);
+    ParticipantView.renderCurrentExercise();
+  },
+
+  setNestedField: function(exId, parentKey, key, val) {
+    if (!this._workingPayloads[exId]) this._workingPayloads[exId] = {};
+    if (!this._workingPayloads[exId][parentKey]) this._workingPayloads[exId][parentKey] = {};
+    this._workingPayloads[exId][parentKey][key] = val;
+    this._touchDraft(exId);
+  },
+
+  _cleanPayloadForSend: function(payload) {
+    var copy = JSON.parse(JSON.stringify(payload || {}));
+    delete copy._activeScenarioId;
+    delete copy._activePath;
+    return copy;
+  },
+
+  saveDraftToServer: function(exId) {
+    if (this._submitting[exId]) return;
+    var payload = this._cleanPayloadForSend(this._workingPayloads[exId]);
+    this._touchDraft(exId);
+    this._submitting[exId] = true;
+    ParticipantView.renderCurrentExercise();
+
+    ApiClient.call('saveDraft', [AppState.participantToken, exId, payload]).then(function(res) {
+      ExerciseUI._submitting[exId] = false;
+      if (!res.ok) {
+        UI.toast(res.message || 'Gagal menyimpan draf ke server. Draf tetap aman di perangkat ini.', 'warning');
+      } else {
+        UI.toast('Draf tersimpan di server.', '');
+      }
+      ParticipantView.renderCurrentExercise();
+    });
+  },
+
+  submit: function(exId) {
+    if (this._submitting[exId]) return;
+    var payload = this._cleanPayloadForSend(this._workingPayloads[exId]);
+    this._touchDraft(exId);
+    this._submitting[exId] = true;
+    ParticipantView.renderCurrentExercise();
+
+    ApiClient.call('submitResponse', [AppState.participantToken, exId, payload]).then(function(res) {
+      ExerciseUI._submitting[exId] = false;
+      if (!res.ok) {
+        UI.toast(res.message || 'Pengiriman gagal.', 'error');
+        ParticipantView.renderCurrentExercise();
+        var errSlot = document.getElementById('submit-error-' + exId);
+        if (errSlot) {
+          errSlot.innerHTML = '<div class="callout danger" style="margin-top:12px;">' +
+            '<strong>Belum terkirim:</strong> ' + UI.escapeHtml(res.message) +
+            ' <button type="button" class="btn btn-secondary btn-sm" style="margin-left:8px;" onclick="ExerciseUI.submit(\'' + UI.escapeHtml(exId) + '\')">Coba Kirim Lagi</button>' +
+          '</div>';
+        }
+        return;
+      }
+
+      AppState.clearLocalDraft(exId);
+      AppState.ownResponses[exId] = res.data;
+      UI.toast('Jawaban Anda berhasil disimpan!', '');
+      ParticipantView.refreshProgressAndSessions();
+      ParticipantView.renderCurrentExercise();
+    });
+  }
+};
+</script>

@@ -1,0 +1,156 @@
+<script>
+/**
+ * Components.html — Komponen antarmuka dasar, sanitasi XSS sisi klien,
+ * format Rupiah/Tanggal Indonesia, dialog konfirmasi, notifikasi toast, dan ekspor berkas.
+ */
+window.UI = {
+  escapeHtml: function(str) {
+    if (str === null || str === undefined) return '';
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  },
+
+  formatRupiah: function(num) {
+    var n = Number(num);
+    if (isNaN(n)) return 'Rp0';
+    var neg = n < 0;
+    var s = Math.round(Math.abs(n)).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    return (neg ? '-Rp' : 'Rp') + s;
+  },
+
+  formatTimeShort: function(isoStr) {
+    if (!isoStr) return '-';
+    var d = new Date(isoStr);
+    if (isNaN(d.getTime())) return isoStr;
+    return d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  },
+
+  toast: function(message, type) {
+    var container = document.getElementById('toast-container');
+    if (!container) return;
+    var el = document.createElement('div');
+    el.className = 'toast' + (type ? ' ' + type : '');
+    el.textContent = message;
+    container.appendChild(el);
+    setTimeout(function() {
+      if (el.parentNode) el.parentNode.removeChild(el);
+    }, 4200);
+  },
+
+  openModal: function(title, bodyHtml, footerHtml) {
+    var root = document.getElementById('modal-root');
+    if (!root) return;
+    root.innerHTML =
+      '<div class="modal-dialog" role="dialog" aria-modal="true" aria-label="' + UI.escapeHtml(title) + '">' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px;">' +
+          '<h3>' + UI.escapeHtml(title) + '</h3>' +
+          '<button type="button" class="btn btn-secondary btn-sm" onclick="UI.closeModal()" aria-label="Tutup dialog">Tutup</button>' +
+        '</div>' +
+        '<div>' + bodyHtml + '</div>' +
+        (footerHtml ? '<div class="btn-row" style="margin-top:18px;justify-content:flex-end;">' + footerHtml + '</div>' : '') +
+      '</div>';
+    root.classList.add('open');
+    root.setAttribute('aria-hidden', 'false');
+  },
+
+  closeModal: function() {
+    var root = document.getElementById('modal-root');
+    if (!root) return;
+    root.classList.remove('open');
+    root.setAttribute('aria-hidden', 'true');
+    root.innerHTML = '';
+  },
+
+  confirmDialog: function(title, message, onConfirm, confirmLabel, isDanger) {
+    window.__MODAL_CONFIRM_CB__ = function() {
+      UI.closeModal();
+      if (typeof onConfirm === 'function') onConfirm();
+    };
+    UI.openModal(
+      title,
+      '<p>' + UI.escapeHtml(message) + '</p>',
+      '<button type="button" class="btn btn-secondary" onclick="UI.closeModal()">Batal</button>' +
+      '<button type="button" class="btn ' + (isDanger ? 'btn-danger' : 'btn-primary') + '" onclick="window.__MODAL_CONFIRM_CB__()">' +
+        UI.escapeHtml(confirmLabel || 'Ya, Lanjutkan') +
+      '</button>'
+    );
+  },
+
+  statusBadge: function(status) {
+    var map = {
+      open: { cls: 'badge-green', text: '● Terbuka' },
+      locked: { cls: 'badge-gray', text: '■ Belum dibuka' },
+      closed: { cls: 'badge-yellow', text: '▲ Pengisian ditutup' },
+      belum_dibuka: { cls: 'badge-gray', text: '■ Belum dibuka' },
+      dapat_diakses: { cls: 'badge-blue', text: '● Dapat diakses' },
+      sedang_berlangsung: { cls: 'badge-yellow', text: '◐ Sedang berlangsung' },
+      belum_selesai: { cls: 'badge-yellow', text: '▲ Belum selesai' },
+      selesai: { cls: 'badge-green', text: '✓ Selesai' },
+      hijau: { cls: 'badge-green', text: '● Hijau — Sesuai jalur' },
+      kuning: { cls: 'badge-yellow', text: '▲ Kuning — Perlu perhatian' },
+      merah: { cls: 'badge-red', text: '◆ Merah — Berisiko tinggi' },
+      abu_abu: { cls: 'badge-gray', text: '? Abu-abu — Belum cukup data' },
+      pending: { cls: 'badge-yellow', text: 'Menunggu moderasi' },
+      approved: { cls: 'badge-green', text: 'Disetujui' },
+      rejected: { cls: 'badge-red', text: 'Ditolak' },
+      merged: { cls: 'badge-blue', text: 'Digabungkan' },
+      demo: { cls: 'badge-yellow', text: 'MODE DEMO' },
+      production: { cls: 'badge-green', text: 'PRODUKSI' },
+      active: { cls: 'badge-green', text: 'Aktif' },
+      draft: { cls: 'badge-gray', text: 'Draf' },
+      completed: { cls: 'badge-blue', text: 'Selesai' },
+      archived: { cls: 'badge-gray', text: 'Diarsipkan' }
+    };
+    var cfg = map[status] || { cls: 'badge-gray', text: String(status || '-') };
+    return '<span class="badge ' + cfg.cls + '">' + UI.escapeHtml(cfg.text) + '</span>';
+  },
+
+  emptyState: function(title, description, actionHtml) {
+    return '<div class="empty-state">' +
+      '<h3 style="margin-bottom:6px;">' + UI.escapeHtml(title) + '</h3>' +
+      '<p style="max-width:480px;margin:0 auto 14px;">' + UI.escapeHtml(description) + '</p>' +
+      (actionHtml || '') +
+    '</div>';
+  },
+
+  loadingCard: function(label) {
+    return '<div class="card"><div class="loading-screen"><div class="spinner" aria-hidden="true"></div><p>' +
+      UI.escapeHtml(label || 'Memuat data...') + '</p></div></div>';
+  },
+
+  connectionBadge: function(state) {
+    var dotCls = state.isOffline ? 'offline' : (state.isSyncing ? 'syncing' : '');
+    var label = state.isOffline ? 'Koneksi terputus' : (state.isSyncing ? 'Memperbarui...' : 'Terhubung');
+    var timeStr = state.lastSyncAt ? (' · ' + UI.formatTimeShort(state.lastSyncAt)) : '';
+    return '<span class="connection-pill" title="Pembaruan berkala (polling adaptif)">' +
+      '<span class="conn-dot ' + dotCls + '" aria-hidden="true"></span>' +
+      UI.escapeHtml(label + timeStr) +
+    '</span>';
+  },
+
+  downloadTextFile: function(filename, content, mimeType) {
+    var blob = new Blob([content], { type: mimeType || 'text/csv;charset=utf-8;' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function() { URL.revokeObjectURL(url); }, 1000);
+  },
+
+  toggleDrawer: function(forceOpen) {
+    var sb = document.getElementById('app-sidebar');
+    var bd = document.getElementById('sidebar-backdrop');
+    if (!sb) return;
+    var next = forceOpen !== undefined ? forceOpen : !sb.classList.contains('open');
+    sb.classList.toggle('open', next);
+    if (bd) bd.classList.toggle('open', next);
+  }
+};
+</script>

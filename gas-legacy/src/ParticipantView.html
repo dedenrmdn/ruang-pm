@@ -1,0 +1,570 @@
+<script>
+/**
+ * ParticipantView.html — Ruang Belajar Peserta Terpandu (Sinkron Otomatis dengan Slide Fasilitator).
+ * - Mode utama "Sesi Live": materi bertahap dan form latihan muncul otomatis mengikuti layar fasilitator.
+ * - Setelah mengirim jawaban, peserta langsung melihat hasil analisis individunya sendiri.
+ * - Peserta tetap dapat membuka ulang materi/latihan sebelumnya, melihat kelompok, tindak lanjut komitmen 30 hari, & cetak ringkasan pribadi.
+ */
+window.ParticipantView = {
+  _joinMode: 'join', // 'join' | 'restore'
+  _tab: 'live', // 'live' | 'library' | 'group' | 'summary'
+  _liveSync: null,
+  _lastRev: '',
+  _revisitExercise: null,
+  _revisitSessionContent: null,
+  _lastRenderedSignature: '',
+
+  start: function() {
+    if (!AppState.participantToken) {
+      this.renderJoinScreen();
+      return;
+    }
+    this.loadLiveSync(false);
+  },
+
+  renderJoinScreen: function() {
+    var boot = window.RUANG_PM_BOOT || {};
+    var pub = AppState.publicInfo || {};
+    var root = document.getElementById('app-root');
+    var mode = this._joinMode;
+
+    var formHtml = '';
+    if (mode === 'join') {
+      formHtml =
+        '<div class="field"><label for="join-batch-code">Kode Pelatihan *</label>' +
+          '<input id="join-batch-code" type="text" placeholder="Contoh: batch_1" value="' + UI.escapeHtml(boot.initialBatchCode || '') + '" autocomplete="off"></div>' +
+        '<div class="field"><label for="join-display-name">Nama Panggilan / Inisial (Opsional)</label>' +
+          '<div class="field-hint">Tidak wajib diisi. Anda tetap mendapat kode peserta unik.</div>' +
+          '<input id="join-display-name" type="text" placeholder="Boleh dikosongkan" maxlength="80"></div>' +
+        '<div class="callout info" style="font-size:0.88rem;">' +
+          '<div class="callout-title">Pemberitahuan Privasi Pembelajaran</div>' +
+          '<p style="margin-bottom:8px;">' + UI.escapeHtml(pub.privacyNotice || 'Data pengisian digunakan untuk mendukung proses pembelajaran dan pengembangan praktik manajemen proyek. Hasil yang ditampilkan kepada peserta lain merupakan hasil gabungan atau jawaban yang telah disetujui untuk dibagikan.') + '</p>' +
+          '<label style="display:flex;align-items:flex-start;gap:8px;cursor:pointer;font-weight:600;">' +
+            '<input id="join-privacy-ack" type="checkbox" style="width:auto;min-height:auto;margin-top:4px;"> Saya memahami pemberitahuan privasi ini.' +
+          '</label>' +
+        '</div>' +
+        '<button id="btn-join-submit" type="button" class="btn btn-primary" style="width:100%;" onclick="ParticipantView.handleJoin()">Masuk ke Ruang Belajar</button>';
+    } else {
+      formHtml =
+        '<div class="field"><label for="res-batch-code">Kode Pelatihan *</label><input id="res-batch-code" type="text" value="' + UI.escapeHtml(boot.initialBatchCode || '') + '" placeholder="Contoh: batch_1"></div>' +
+        '<div class="field"><label for="res-ptk-code">Kode Peserta *</label><input id="res-ptk-code" type="text" placeholder="Contoh: PM-7K4M"></div>' +
+        '<div class="field"><label for="res-pin">Kode Pemulihan (6 karakter) *</label><input id="res-pin" type="text" placeholder="Contoh: 9X4K2P"></div>' +
+        '<button id="btn-restore-submit" type="button" class="btn btn-primary" style="width:100%;" onclick="ParticipantView.handleRestore()">Pulihkan Sesi &amp; Lanjutkan Progres</button>';
+    }
+
+    root.innerHTML = '<div class="auth-container">' +
+      '<div class="auth-card">' +
+        '<div class="brand-mark" style="margin-bottom:14px;">' +
+          '<div class="brand-badge">PM</div>' +
+          '<div><div class="brand-title">RUANG PM</div><div class="brand-sub">Penabulu — Pengembangan Kapasitas Manajer Proyek</div></div>' +
+        '</div>' +
+        '<h1 style="font-size:1.45rem;margin-bottom:6px;">Dari Menjalankan Kegiatan Menuju Mengelola Proyek.</h1>' +
+        '<p style="color:var(--text-secondary);font-size:0.93rem;">Satu ruang belajar interaktif yang mengikuti alur presentasi fasilitator secara langsung.</p>' +
+        '<div class="tabs" style="margin-top:16px;">' +
+          '<button type="button" class="tab-btn' + (mode === 'join' ? ' active' : '') + '" onclick="ParticipantView.setJoinMode(\'join\')">Peserta Baru</button>' +
+          '<button type="button" class="tab-btn' + (mode === 'restore' ? ' active' : '') + '" onclick="ParticipantView.setJoinMode(\'restore\')">Lanjutkan Sesi Sebelumnya</button>' +
+        '</div>' +
+        formHtml +
+        '<div style="margin-top:18px;padding-top:14px;border-top:1px solid var(--border-color);display:flex;justify-content:center;">' +
+          '<button type="button" class="btn btn-secondary btn-sm" onclick="App.switchView(\'facilitator\')">Masuk sebagai Fasilitator (Layar Presentasi &amp; Proyektor)</button>' +
+        '</div>' +
+      '</div>' +
+    '</div>';
+  },
+
+  setJoinMode: function(mode) {
+    this._joinMode = mode;
+    this.renderJoinScreen();
+  },
+
+  handleJoin: function() {
+    var code = ((document.getElementById('join-batch-code') || {}).value || '').trim();
+    var lowerCode = code.toLowerCase();
+    if (lowerCode.endsWith('_fasilitator')) {
+      UI.toast('Kode fasilitator terdeteksi. Mengalihkan ke Layar Presentasi Fasilitator...', '');
+      App.switchView('facilitator');
+      setTimeout(function() {
+        var el = document.getElementById('fsl-passcode');
+        if (el) el.value = code;
+      }, 60);
+      return;
+    }
+
+    var name = (document.getElementById('join-display-name') || {}).value || '';
+    var ack = Boolean((document.getElementById('join-privacy-ack') || {}).checked);
+    var btn = document.getElementById('btn-join-submit');
+    if (btn) btn.disabled = true;
+
+    ApiClient.call('joinTrainingBatch', [{
+      batchCode: code,
+      displayName: name.trim(),
+      acceptedPrivacyNotice: ack
+    }]).then(function(res) {
+      if (btn) btn.disabled = false;
+      if (!res.ok) {
+        UI.toast(res.message || 'Gagal bergabung.', 'error');
+        return;
+      }
+      AppState.participantToken = res.data.token;
+      AppState.recoveryPinNotice = {
+        participantCode: res.data.participant.participantCode,
+        recoveryPin: res.data.recoveryPin,
+        batchCode: res.data.batch.batchCode
+      };
+      AppState.saveRoleSession('participant', { token: res.data.token });
+      UI.toast('Berhasil bergabung ke RUANG PM!', '');
+      ParticipantView.loadLiveSync(false);
+    });
+  },
+
+  handleRestore: function() {
+    var batchCode = (document.getElementById('res-batch-code') || {}).value || '';
+    var ptkCode = (document.getElementById('res-ptk-code') || {}).value || '';
+    var pin = (document.getElementById('res-pin') || {}).value || '';
+    var btn = document.getElementById('btn-restore-submit');
+    if (btn) btn.disabled = true;
+
+    ApiClient.call('restoreParticipantSession', [{
+      batchCode: batchCode.trim(),
+      participantCode: ptkCode.trim(),
+      recoveryPin: pin.trim()
+    }]).then(function(res) {
+      if (btn) btn.disabled = false;
+      if (!res.ok) {
+        UI.toast(res.message || 'Gagal memulihkan sesi.', 'error');
+        return;
+      }
+      AppState.participantToken = res.data.token;
+      AppState.saveRoleSession('participant', { token: res.data.token });
+      UI.toast('Sesi Anda berhasil dipulihkan!', '');
+      ParticipantView.loadLiveSync(false);
+    });
+  },
+
+  // =========================================================================
+  // SINKRONISASI 1-PANGGILAN + POLLING ADAPTIF (TIDAK MENGGANGGU KETIKAN)
+  // =========================================================================
+
+  _computeLiveSignature: function(data) {
+    if (!data) return '';
+    var ex = data.activeExercise;
+    var ctrl = ex && ex.control ? ex.control : {};
+    return [
+      ex ? ex.exerciseId : 'none',
+      ctrl.accessStatus || '',
+      ctrl.discussionVisible ? '1' : '0',
+      ctrl.timerEndAt || '',
+      JSON.stringify(ctrl.extraConfig || {}),
+      data.context && data.context.participant ? (data.context.participant.groupId + ':' + data.context.participant.isGroupRecorder) : '',
+      data.activeIdeaResults ? (data.activeIdeaResults.totalApprovedIdeas + ':' + data.activeIdeaResults.votingOpen + ':' + data.activeIdeaResults.totalActiveVotes) : ''
+    ].join('|');
+  },
+
+  loadLiveSync: function(isPoll) {
+    if (!isPoll) {
+      var root = document.getElementById('app-root');
+      root.innerHTML = '<div class="loading-screen"><div class="spinner"></div><p>Menyambungkan ke ruang belajar...</p></div>';
+    }
+
+    var endpoint = isPoll ? 'pollParticipantExercise' : 'getParticipantLiveSync';
+    var args = isPoll ? [AppState.participantToken, this._lastRev || ''] : [AppState.participantToken];
+
+    return ApiClient.call(endpoint, args, {
+      silent: Boolean(isPoll),
+      dedupKey: isPoll ? 'ptk_live_poll' : null
+    }).then(function(res) {
+      if (!res || res.skipped) return;
+      if (!res.ok) {
+        if (res.errorCode === 'UNAUTHORIZED' || res.errorCode === 'TOKEN_EXPIRED' || res.errorCode === 'PARTICIPANT_NOT_FOUND') {
+          AppState.stopPolling();
+          AppState.participantToken = null;
+          AppState.participantContext = null;
+          AppState.ownResponses = {};
+          AppState.saveRoleSession('participant', null);
+          UI.toast('Sesi berakhir atau angkatan baru direset fasilitator. Silakan bergabung kembali.', 'warning');
+          ParticipantView.renderJoinScreen();
+          return;
+        }
+        if (!isPoll) UI.toast(res.message || 'Gagal memuat ruang belajar.', 'error');
+        return;
+      }
+
+      var data = res.data;
+      AppState.syncServerClock(data.serverNow);
+      if (data.rev) ParticipantView._lastRev = data.rev;
+
+      // Fast-path: tidak ada perubahan status latihan di server -> nol render ulang!
+      if (isPoll && data.unchanged) return;
+
+      ParticipantView._liveSync = data;
+      AppState.participantContext = data.context;
+      AppState.sessions = data.sessions || [];
+
+      if (data.activeExercise && data.activeOwnResponse) {
+        AppState.ownResponses[data.activeExercise.exerciseId] = data.activeOwnResponse;
+      }
+      if (data.activeIdeaResults) {
+        AppState.ideaResults = data.activeIdeaResults;
+      }
+
+      var sig = ParticipantView._computeLiveSignature(data);
+      if (!isPoll) {
+        ParticipantView._lastRenderedSignature = sig;
+        ParticipantView.renderShell();
+        ParticipantView.startAdaptivePolling();
+      } else if (sig !== ParticipantView._lastRenderedSignature) {
+        ParticipantView._lastRenderedSignature = sig;
+        if (ParticipantView._tab === 'live') {
+          ParticipantView.renderMainBody();
+        }
+      }
+    });
+  },
+
+  startAdaptivePolling: function() {
+    AppState.startPolling(function() {
+      if (!AppState.participantToken || AppState.view !== 'participant') return;
+      return ParticipantView.loadLiveSync(true);
+    }, 4000);
+  },
+
+  // Kompatibilitas dengan ExerciseComponents.html
+  refreshProgressAndSessions: function() {
+    this.loadLiveSync(true);
+  },
+
+  refreshIdeas: function() {
+    ApiClient.call('getIdeaResults', [AppState.participantToken], { silent: true }).then(function(res) {
+      if (res.ok) {
+        AppState.ideaResults = res.data;
+        ParticipantView.renderCurrentExercise();
+      }
+    });
+  },
+
+  renderCurrentExercise: function() {
+    var slot = document.getElementById('active-exercise-slot');
+    if (!slot) return;
+    var ex = this._tab === 'library' && this._revisitExercise
+      ? this._revisitExercise
+      : (this._liveSync && this._liveSync.activeExercise);
+    if (!ex) return;
+    slot.innerHTML = ExerciseUI.renderExercise(ex, AppState.ownResponses[ex.exerciseId] || null);
+  },
+
+  // =========================================================================
+  // TAMPILAN UTAMA PESERTA (BERSIH, RINGAN, RAMAH HP)
+  // =========================================================================
+
+  renderShell: function() {
+    var ctx = AppState.participantContext;
+    if (!ctx) return;
+    var p = ctx.participant;
+    var b = ctx.batch;
+
+    var tabs = [
+      { id: 'live', label: '● Latihan Aktif' },
+      { id: 'library', label: 'Semua Latihan & Materi' },
+      { id: 'group', label: 'Kelompok Saya' },
+      { id: 'summary', label: 'Komitmen & Ringkasan' }
+    ];
+
+    var root = document.getElementById('app-root');
+    root.innerHTML =
+      '<div class="ptk-shell">' +
+        (b.mode === 'demo' ? '<div class="demo-banner">MODE DEMO — Angkatan simulasi uji coba.</div>' : '') +
+        '<header class="topbar">' +
+          '<div class="topbar-left">' +
+            '<div class="brand-mark"><div class="brand-badge">PM</div><div><div class="brand-title">RUANG PM</div><div class="brand-sub">' + UI.escapeHtml(b.batchName) + '</div></div></div>' +
+          '</div>' +
+          '<div class="topbar-right">' +
+            '<span class="badge badge-green">' + UI.escapeHtml(p.participantCode) + (p.groupName ? ' · ' + UI.escapeHtml(p.groupName) : '') + '</span>' +
+            '<span id="connection-status-slot">' + UI.connectionBadge(AppState) + '</span>' +
+            '<button type="button" class="btn btn-secondary btn-sm no-print" onclick="ParticipantView.logout()">Keluar</button>' +
+          '</div>' +
+        '</header>' +
+
+        '<nav class="ptk-tabbar no-print" aria-label="Navigasi peserta">' +
+          '<div class="ptk-tabbar-inner">' +
+            tabs.map(function(t) {
+              return '<button type="button" class="ptk-tab-btn' + (ParticipantView._tab === t.id ? ' active' : '') + '" onclick="ParticipantView.switchTab(\'' + t.id + '\')">' + UI.escapeHtml(t.label) + '</button>';
+            }).join('') +
+          '</div>' +
+        '</nav>' +
+
+        '<main id="main-content" class="main-content"></main>' +
+      '</div>';
+
+    this.renderMainBody();
+  },
+
+  switchTab: function(tabId) {
+    this._tab = tabId;
+    this._revisitExercise = null;
+    this._revisitSessionContent = null;
+    this.renderShell();
+    if (tabId === 'summary') {
+      this.loadCommitmentsAndReport();
+    }
+  },
+
+  renderMainBody: function() {
+    var el = document.getElementById('main-content');
+    if (!el) return;
+
+    var pinNotice = '';
+    if (AppState.recoveryPinNotice) {
+      var n = AppState.recoveryPinNotice;
+      pinNotice = '<div class="callout warning no-print">' +
+        '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;">' +
+          '<div><div class="callout-title">Simpan Kode Pemulihan Sesi Anda</div>' +
+          '<p style="margin:0;">Kode Pelatihan: <strong>' + UI.escapeHtml(n.batchCode) + '</strong> · Kode Peserta: <strong>' + UI.escapeHtml(n.participantCode) + '</strong> · Kode Pemulihan: <strong>' + UI.escapeHtml(n.recoveryPin) + '</strong></p></div>' +
+          '<button type="button" class="btn btn-secondary btn-sm" onclick="AppState.recoveryPinNotice=null;ParticipantView.renderMainBody();">Sudah Dicatat</button>' +
+        '</div>' +
+      '</div>';
+    }
+
+    if (this._tab === 'live') {
+      el.innerHTML = pinNotice + this._renderLiveTab();
+      this.renderCurrentExercise();
+    } else if (this._tab === 'library') {
+      el.innerHTML = this._renderLibraryTab();
+      if (this._revisitExercise) this.renderCurrentExercise();
+    } else if (this._tab === 'group') {
+      el.innerHTML = this._renderGroupPage();
+    } else if (this._tab === 'summary') {
+      el.innerHTML = this._renderSummaryAndCommitments();
+    }
+  },
+
+  // TAB 1: LATIHAN AKTIF (FOKUS FORM LATIHAN — MATERI DISIMAK DI PROYEKTOR)
+  _renderLiveTab: function() {
+    var sync = this._liveSync;
+    if (!sync) {
+      return UI.loadingCard('Menghubungkan ke ruang pelatihan...');
+    }
+    var prog = (sync.context && sync.context.progress) || { overallPercentage: 0, totalCompleted: 0, totalRequired: 0 };
+    var ex = sync.activeExercise;
+
+    var headerBar = '<div class="live-sync-bar">' +
+      '<span><span class="conn-dot" style="display:inline-block;margin-right:6px;"></span><strong>' +
+        (ex ? 'Latihan Aktif dari Fasilitator' : 'Menyimak Presentasi di Proyektor') +
+      '</strong></span>' +
+      '<div class="btn-row">' +
+        '<span class="badge badge-blue">Progres Anda ' + prog.overallPercentage + '%</span>' +
+        '<button type="button" class="btn btn-secondary btn-sm" onclick="ParticipantView.loadLiveSync(false)">Cek Latihan</button>' +
+      '</div>' +
+    '</div>';
+
+    if (!ex) {
+      return headerBar +
+        '<div class="hero-card">' +
+          '<div style="font-size:0.86rem;opacity:0.9;">RUANG PM · Yayasan Penabulu</div>' +
+          '<h1>Simak Pemaparan Materi di Layar Proyektor.</h1>' +
+          '<p style="opacity:0.95;margin-bottom:0;">Formulir latihan akan muncul otomatis di halaman ini begitu fasilitator membuka sesi pengisian. Setelah mengirim jawaban, hasil analisis pribadi Anda akan langsung tampil di sini.</p>' +
+        '</div>' +
+        '<div class="card">' +
+          '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">' +
+            '<strong>Progres Latihan Wajib Anda</strong>' +
+            '<strong>' + prog.totalCompleted + ' / ' + prog.totalRequired + ' (' + prog.overallPercentage + '%)</strong>' +
+          '</div>' +
+          '<div class="progress-track"><div class="progress-fill" style="width:' + prog.overallPercentage + '%;"></div></div>' +
+          '<p style="font-size:0.88rem;color:var(--text-secondary);margin:12px 0 0;">Ingin membaca ulang materi atau latihan sesi sebelumnya? Buka tab <strong>Semua Latihan &amp; Materi</strong> di atas.</p>' +
+        '</div>';
+    }
+
+    return headerBar + '<div id="active-exercise-slot"></div>';
+  },
+
+  // TAB 2: BUKA ULANG SEMUA LATIHAN & MATERI YANG SUDAH TERBUKA
+  _renderLibraryTab: function() {
+    var sessions = AppState.sessions || [];
+
+    if (this._revisitSessionContent) {
+      var s = this._revisitSessionContent;
+      return '<div style="margin-bottom:12px;"><button type="button" class="btn btn-secondary btn-sm" onclick="ParticipantView._revisitSessionContent=null;ParticipantView.renderMainBody();">← Kembali ke Daftar</button></div>' +
+        '<div class="card"><span class="badge badge-green">Sesi ' + s.sessionOrder + '</span><h2 style="margin-top:6px;">' + UI.escapeHtml(s.sessionTitle) + '</h2>' +
+        (s.materials || []).map(function(m) {
+          return '<div class="card-muted"><h4>' + UI.escapeHtml(m.title) + '</h4><div class="material-body">' + ParticipantView._renderMaterialContent(m.content) + '</div></div>';
+        }).join('') + '</div>';
+    }
+
+    if (this._revisitExercise) {
+      return '<div style="margin-bottom:12px;"><button type="button" class="btn btn-secondary btn-sm" onclick="ParticipantView._revisitExercise=null;ParticipantView.renderMainBody();">← Kembali ke Daftar</button></div>' +
+        '<div id="active-exercise-slot"></div>';
+    }
+
+    var openSess = sessions.filter(function(s) { return s.accessStatus !== 'locked'; });
+    if (!openSess.length) {
+      return '<div class="card">' + UI.emptyState('Belum ada sesi terbuka', 'Materi dan latihan akan muncul di sini seiring fasilitator membuka setiap sesi.') + '</div>';
+    }
+
+    return openSess.map(function(s) {
+      return '<div class="card">' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;">' +
+          '<div><span class="badge badge-green">Sesi ' + s.sessionOrder + ' · ' + s.totalDuration + ' mnt</span><h3 style="margin:6px 0 0;">' + UI.escapeHtml(s.sessionTitle) + '</h3></div>' +
+          '<button type="button" class="btn btn-secondary btn-sm" onclick="ParticipantView.openRevisitSessionMaterials(\'' + UI.escapeHtml(s.sessionId) + '\')">Baca Materi Sesi Ini</button>' +
+        '</div>' +
+        (s.exercises || []).map(function(ex) {
+          return '<div class="slider-row" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">' +
+            '<div><strong>' + UI.escapeHtml(ex.exerciseTitle) + '</strong><br>' +
+              '<span class="badge ' + (ex.responseScope === 'group' ? 'badge-blue' : 'badge-green') + '">' + (ex.responseScope === 'group' ? 'Kelompok' : 'Individu') + '</span> ' +
+              UI.statusBadge(ex.accessStatus) +
+            '</div>' +
+            '<button type="button" class="btn btn-primary btn-sm" ' + (ex.accessStatus === 'locked' ? 'disabled' : '') + ' onclick="ParticipantView.openRevisitExercise(\'' + UI.escapeHtml(ex.exerciseId) + '\')">Buka Latihan</button>' +
+          '</div>';
+        }).join('') +
+      '</div>';
+    }).join('');
+  },
+
+  openRevisitSessionMaterials: function(sessionId) {
+    var el = document.getElementById('main-content');
+    if (el) el.innerHTML = UI.loadingCard('Memuat materi sesi...');
+    ApiClient.call('getSessionContent', [AppState.participantToken, sessionId]).then(function(res) {
+      if (!res.ok) { UI.toast(res.message || 'Gagal memuat materi.', 'error'); ParticipantView.renderMainBody(); return; }
+      ParticipantView._revisitSessionContent = res.data;
+      ParticipantView.renderMainBody();
+    });
+  },
+
+  openRevisitExercise: function(exerciseId) {
+    var el = document.getElementById('main-content');
+    if (el) el.innerHTML = UI.loadingCard('Memuat latihan...');
+    Promise.all([
+      ApiClient.call('getExerciseConfiguration', [AppState.participantToken, exerciseId]),
+      exerciseId === 'ORGANISATIONAL_IDEA_WALL'
+        ? ApiClient.call('getIdeaResults', [AppState.participantToken], { silent: true })
+        : ApiClient.call('getOwnResponse', [AppState.participantToken, exerciseId], { silent: true })
+    ]).then(function(results) {
+      if (!results[0].ok) {
+        UI.toast(results[0].message || 'Latihan belum terbuka.', 'error');
+        ParticipantView.renderMainBody();
+        return;
+      }
+      ParticipantView._revisitExercise = results[0].data;
+      if (exerciseId === 'ORGANISATIONAL_IDEA_WALL' && results[1].ok) {
+        AppState.ideaResults = results[1].data;
+      } else if (results[1].ok && results[1].data) {
+        AppState.ownResponses[exerciseId] = results[1].data;
+      }
+      ParticipantView.renderMainBody();
+    });
+  },
+
+  // TAB 3: KELOMPOK SAYA
+  _renderGroupPage: function() {
+    var grp = AppState.participantContext && AppState.participantContext.group;
+    if (!grp) {
+      return '<div class="card">' + UI.emptyState('Belum Ditempatkan dalam Kelompok', 'Fasilitator akan menempatkan Anda pada kelompok diskusi dan menunjuk pencatat kelompok sebelum latihan kelompok dimulai.') + '</div>';
+    }
+    return '<div class="card">' +
+      '<span class="badge badge-blue">Kelompok Diskusi Anda</span>' +
+      '<h2 style="margin-top:8px;">' + UI.escapeHtml(grp.groupName) + '</h2>' +
+      '<p>' + (grp.isRecorder
+        ? '<strong>Peran Anda: Pencatat Kelompok.</strong> Anda dapat mengirim dan memperbarui jawaban resmi kelompok pada latihan kelompok.'
+        : '<strong>Peran Anda: Anggota Kelompok.</strong> Anda dapat membaca hasil kelompok Anda; pengiriman resmi dilakukan oleh pencatat kelompok.') + '</p>' +
+      '<h4>Anggota Kelompok (' + grp.members.length + ')</h4>' +
+      '<div class="table-wrap"><table class="data-table"><thead><tr><th>Kode Peserta</th><th>Nama</th><th>Peran</th></tr></thead><tbody>' +
+        grp.members.map(function(m) {
+          return '<tr><td>' + UI.escapeHtml(m.participantCode) + '</td><td>' + UI.escapeHtml(m.displayName) + '</td><td>' + (m.isRecorder ? '<span class="badge badge-green">Pencatat</span>' : 'Anggota') + '</td></tr>';
+        }).join('') +
+      '</tbody></table></div>' +
+    '</div>';
+  },
+
+  // TAB 4: KOMITMEN 30 HARI & RINGKASAN PRIBADI (CETAK PDF)
+  loadCommitmentsAndReport: function() {
+    AppState.participantReport = null;
+    this.renderMainBody();
+    Promise.all([
+      ApiClient.call('getOwnCommitments', [AppState.participantToken], { silent: true }),
+      ApiClient.call('generateParticipantReport', [AppState.participantToken], { silent: true })
+    ]).then(function(res) {
+      if (res[0].ok) AppState.ownCommitments = res[0].data || [];
+      if (res[1].ok) AppState.participantReport = res[1].data;
+      ParticipantView.renderMainBody();
+    });
+  },
+
+  _renderSummaryAndCommitments: function() {
+    var list = AppState.ownCommitments || [];
+    var statuses = [
+      { id: 'belum_dimulai', label: 'Belum dimulai' },
+      { id: 'sedang_dilakukan', label: 'Sedang dilakukan' },
+      { id: 'selesai', label: 'Selesai' },
+      { id: 'tertunda', label: 'Tertunda' },
+      { id: 'tidak_lagi_relevan', label: 'Tidak lagi relevan' }
+    ];
+
+    var commitHtml = '<div class="card no-print">' +
+      '<h3>Tindak Lanjut Komitmen 30 Hari</h3>' +
+      (list.length === 0
+        ? '<p style="color:var(--text-secondary);">Belum ada komitmen tercatat. Lengkapi saat fasilitator membuka Sesi 6 (Komitmen 30 Hari).</p>'
+        : list.map(function(c) {
+            return '<div class="card-muted">' +
+              '<span class="badge badge-green">' + UI.escapeHtml(c.commitmentType) + '</span> <small>Tenggat: ' + UI.escapeHtml(c.deadline || '-') + '</small>' +
+              '<p style="margin:6px 0;font-weight:600;">' + UI.escapeHtml(c.actionDescription) + '</p>' +
+              '<div class="grid-2">' +
+                '<div class="field"><label>Status</label><select id="c-st-' + UI.escapeHtml(c.commitmentId) + '">' +
+                  statuses.map(function(st) { return '<option value="' + st.id + '"' + (c.implementationStatus === st.id ? ' selected' : '') + '>' + UI.escapeHtml(st.label) + '</option>'; }).join('') +
+                '</select></div>' +
+                '<div class="field"><label>Refleksi Pelaksanaan</label><input id="c-note-' + UI.escapeHtml(c.commitmentId) + '" type="text" value="' + UI.escapeHtml(c.followUpNote || '') + '"></div>' +
+              '</div>' +
+              '<button type="button" class="btn btn-secondary btn-sm" onclick="ParticipantView.saveCommitmentFollowUp(\'' + UI.escapeHtml(c.commitmentId) + '\')">Simpan Tindak Lanjut</button>' +
+            '</div>';
+          }).join('')) +
+    '</div>';
+
+    return commitHtml + AnalysisView.renderParticipantReport(AppState.participantReport);
+  },
+
+  saveCommitmentFollowUp: function(commitmentId) {
+    var st = (document.getElementById('c-st-' + commitmentId) || {}).value || 'belum_dimulai';
+    var note = (document.getElementById('c-note-' + commitmentId) || {}).value || '';
+    ApiClient.call('updateCommitmentStatus', [AppState.participantToken, commitmentId, st, note]).then(function(res) {
+      if (!res.ok) { UI.toast(res.message || 'Gagal memperbarui status.', 'error'); return; }
+      UI.toast('Tindak lanjut komitmen tersimpan.', '');
+      ParticipantView.loadCommitmentsAndReport();
+    });
+  },
+
+  _renderMaterialContent: function(c) {
+    if (!c) return '';
+    var html = '';
+    if (c.lead) html += '<p class="material-lead">' + UI.escapeHtml(c.lead) + '</p>';
+    if (c.paragraphs) c.paragraphs.forEach(function(p) { html += '<p>' + UI.escapeHtml(p) + '</p>'; });
+    if (c.highlights) {
+      html += '<ul>' + c.highlights.map(function(h) { return '<li>' + UI.escapeHtml(h) + '</li>'; }).join('') + '</ul>';
+    }
+    if (c.steps) {
+      c.steps.forEach(function(st) {
+        html += '<div class="step-card"><strong>' + UI.escapeHtml(st.title) + '</strong><p style="margin:4px 0 0;">' + UI.escapeHtml(st.text) + '</p></div>';
+      });
+    }
+    if (c.table) {
+      html += '<div class="table-wrap"><table class="data-table"><thead><tr>' +
+        c.table.headers.map(function(h) { return '<th>' + UI.escapeHtml(h) + '</th>'; }).join('') +
+      '</tr></thead><tbody>' +
+        c.table.rows.map(function(r) { return '<tr>' + r.map(function(cell) { return '<td>' + UI.escapeHtml(cell) + '</td>'; }).join('') + '</tr>'; }).join('') +
+      '</tbody></table></div>';
+    }
+    if (c.callout) {
+      html += '<div class="callout ' + UI.escapeHtml(c.callout.tone || 'info') + '"><div class="callout-title">' + UI.escapeHtml(c.callout.title || '') + '</div><p style="margin:0;">' + UI.escapeHtml(c.callout.text || '') + '</p></div>';
+    }
+    return html;
+  },
+
+  logout: function() {
+    UI.confirmDialog('Keluar dari Sesi?', 'Pastikan Anda telah mencatat kode peserta dan kode pemulihan jika ingin kembali lagi nanti.', function() {
+      var tk = AppState.participantToken;
+      AppState.stopPolling();
+      AppState.participantToken = null;
+      AppState.participantContext = null;
+      AppState.saveRoleSession('participant', null);
+      if (tk) ApiClient.call('logoutSession', [tk], { silent: true });
+      ParticipantView.renderJoinScreen();
+    }, 'Keluar');
+  }
+};
+</script>

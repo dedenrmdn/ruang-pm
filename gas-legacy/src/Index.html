@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title><?= appName ?> — Yayasan Penabulu</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet">
+  <?!= include('Styles'); ?>
+</head>
+<body>
+  <a href="#main-content" class="skip-link">Lewati ke konten utama</a>
+  <div id="app-root" class="app-root" aria-live="polite"
+       data-initial-view="<?= initialView ?>"
+       data-initial-code="<?= initialBatchCode ?>"
+       data-app-name="<?= appName ?>"
+       data-app-tagline="<?= appTagline ?>">
+    <div class="loading-screen">
+      <div class="spinner" aria-hidden="true"></div>
+      <p>Memuat RUANG PM...</p>
+    </div>
+  </div>
+  <div id="toast-container" class="toast-container" role="status" aria-live="polite"></div>
+  <div id="modal-root" class="modal-root" aria-hidden="true"></div>
+
+  <script>
+    (function() {
+      var el = document.getElementById('app-root');
+      var clean = function(v) { return String(v || '').trim().replace(/^["']+|["']+$/g, ''); };
+      window.RUANG_PM_BOOT = {
+        initialView: clean(el && el.getAttribute('data-initial-view')) || 'participant',
+        initialBatchCode: clean(el && el.getAttribute('data-initial-code')),
+        appName: clean(el && el.getAttribute('data-app-name')) || 'RUANG PM',
+        appTagline: clean(el && el.getAttribute('data-app-tagline'))
+      };
+    })();
+  </script>
+  <?!= include('Components'); ?>
+  <?!= include('Charts'); ?>
+  <?!= include('ApiClient'); ?>
+  <?!= include('StateManager'); ?>
+  <?!= include('AnalysisComponents'); ?>
+  <?!= include('ExerciseComponents'); ?>
+  <?!= include('ParticipantView'); ?>
+  <?!= include('FacilitatorView'); ?>
+  <?!= include('ProjectorView'); ?>
+  <?!= include('App'); ?>
+</body>
+</html>

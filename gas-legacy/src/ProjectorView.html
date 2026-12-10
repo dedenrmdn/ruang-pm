@@ -1,0 +1,174 @@
+<script>
+/**
+ * ProjectorView.html — Layar Proyektor Layar Penuh (bebas formulir, bebas tombol administrasi,
+ * bebas data identitas pribadi & jawaban sensitif, polling adaptif 5 detik).
+ */
+window.ProjectorView = {
+  start: function() {
+    if (!AppState.projectorToken) {
+      this.renderConnectScreen();
+      return;
+    }
+    this.fetchAndRender(false);
+    var interval = (AppState.publicInfo && AppState.publicInfo.pollingMs && AppState.publicInfo.pollingMs.projector) || 5000;
+    AppState.startPolling(function() {
+      if (!AppState.projectorToken || AppState.view !== 'projector') return;
+      return ProjectorView.fetchAndRender(true);
+    }, interval);
+  },
+
+  renderConnectScreen: function() {
+    var boot = window.RUANG_PM_BOOT || {};
+    var root = document.getElementById('app-root');
+    root.innerHTML = '<div class="auth-container">' +
+      '<div class="auth-card">' +
+        '<div class="brand-mark" style="margin-bottom:14px;"><div class="brand-badge">PR</div><div><div class="brand-title">RUANG PM — Layar Proyektor</div><div class="brand-sub">Tampilan Bersama Layar Penuh</div></div></div>' +
+        '<p style="color:var(--text-secondary);">Masukkan kode proyektor angkatan (mis. <strong>batch_1_proyektor</strong>) untuk menghubungkan layar bersama.</p>' +
+        '<div class="field"><label for="prj-conn-code">Kode Proyektor *</label><input id="prj-conn-code" type="text" value="' + UI.escapeHtml(boot.initialBatchCode ? (boot.initialBatchCode.toLowerCase().endsWith('_proyektor') ? boot.initialBatchCode : boot.initialBatchCode + '_proyektor') : '') + '" placeholder="Contoh: batch_1_proyektor" onkeydown="if(event.key===\'Enter\')ProjectorView.handleConnect()"></div>' +
+        '<button type="button" class="btn btn-primary" style="width:100%;" onclick="ProjectorView.handleConnect()">Hubungkan Layar Proyektor</button>' +
+        '<div style="margin-top:14px;display:flex;justify-content:space-between;">' +
+          '<button type="button" class="btn btn-secondary btn-sm" onclick="App.switchView(\'participant\')">← Peserta</button>' +
+          '<button type="button" class="btn btn-secondary btn-sm" onclick="App.switchView(\'facilitator\')">Fasilitator</button>' +
+        '</div>' +
+      '</div>' +
+    '</div>';
+  },
+
+  handleConnect: function() {
+    var code = ((document.getElementById('prj-conn-code') || {}).value || '').trim();
+    if (!code) { UI.toast('Masukkan kode proyektor (contoh: batch_1_proyektor).', 'warning'); return; }
+    ApiClient.call('connectProjectorWithCode', [{ projectorCode: code }]).then(function(res) {
+      if (!res.ok) { UI.toast(res.message || 'Gagal menghubungkan proyektor.', 'error'); return; }
+      AppState.projectorToken = res.data.token;
+      AppState.projectorBatchId = res.data.batchId;
+      AppState.saveRoleSession('projector', { token: res.data.token, batchId: res.data.batchId });
+      ProjectorView.start();
+    });
+  },
+
+  fetchAndRender: function(silent) {
+    return ApiClient.call('getProjectorData', [AppState.projectorToken], {
+      silent: Boolean(silent),
+      dedupKey: silent ? 'prj_poll' : null
+    }).then(function(res) {
+      if (!res || res.skipped) return;
+      if (!res.ok) {
+        if (res.errorCode === 'UNAUTHORIZED' || res.errorCode === 'TOKEN_EXPIRED') {
+          AppState.stopPolling();
+          AppState.projectorToken = null;
+          AppState.saveRoleSession('projector', null);
+          ProjectorView.renderConnectScreen();
+          return;
+        }
+        return;
+      }
+      AppState.projectorData = res.data;
+      AppState.syncServerClock(res.data.serverNow);
+      ProjectorView.render();
+    });
+  },
+
+  toggleFullscreen: function() {
+    if (!document.fullscreenElement) {
+      document.documentElement.requestFullscreen && document.documentElement.requestFullscreen();
+    } else {
+      document.exitFullscreen && document.exitFullscreen();
+    }
+  },
+
+  render: function() {
+    var d = AppState.projectorData;
+    var root = document.getElementById('app-root');
+    if (!d) return;
+
+    var mode = d.control ? d.control.displayMode : 'welcome';
+    var bodyHtml = '';
+
+    if (mode === 'welcome') {
+      bodyHtml = '<div style="text-align:center;">' +
+        '<span class="badge badge-green" style="font-size:1rem;padding:8px 18px;">YAYASAN PENABULU · PENGEMBANGAN KAPASITAS MANAJER PROYEK</span>' +
+        '<h1 class="projector-title" style="margin-top:20px;">Dari Menjalankan Kegiatan Menuju Mengelola Proyek.</h1>' +
+        '<p class="projector-lead" style="max-width:780px;margin:0 auto 28px;">' + UI.escapeHtml(d.batch.batchName) + '</p>' +
+        '<div class="card" style="display:inline-block;padding:28px 48px;border:2px solid var(--green-primary);">' +
+          '<div style="font-size:1rem;color:var(--text-secondary);font-weight:600;">KODE PELATIHAN</div>' +
+          '<div class="projector-big-num">' + UI.escapeHtml(d.batch.batchCode) + '</div>' +
+          '<div style="margin-top:8px;font-size:1.1rem;color:var(--text-secondary);">Peserta bergabung: <strong>' + d.stats.participantCount + '</strong> · Kelompok: <strong>' + d.stats.groupCount + '</strong></div>' +
+        '</div>' +
+      '</div>';
+    } else if (mode === 'session_title' && d.session) {
+      bodyHtml = '<div>' +
+        '<span class="badge badge-green" style="font-size:1rem;padding:6px 14px;">SESI ' + d.session.sessionOrder + ' · ' + d.session.totalDuration + ' MENIT</span>' +
+        '<h1 class="projector-title" style="margin-top:16px;">' + UI.escapeHtml(d.session.sessionTitle) + '</h1>' +
+        '<p class="projector-lead">' + UI.escapeHtml(d.session.description) + '</p>' +
+        (d.session.objectives && d.session.objectives.length ? '<div class="card" style="margin-top:20px;"><h3>Tujuan Pembelajaran</h3><ul style="font-size:1.2rem;">' + d.session.objectives.map(function(o) { return '<li style="margin-bottom:8px;">' + UI.escapeHtml(o) + '</li>'; }).join('') + '</ul></div>' : '') +
+      '</div>';
+    } else if (mode === 'spark_question' && d.session) {
+      bodyHtml = '<div style="text-align:center;max-width:960px;margin:0 auto;">' +
+        '<span class="badge badge-yellow" style="font-size:1rem;padding:8px 16px;">PERTANYAAN PEMANTIK · SESI ' + d.session.sessionOrder + '</span>' +
+        '<h1 class="projector-title" style="margin-top:24px;line-height:1.35;">“' + UI.escapeHtml(d.session.sparkQuestion) + '”</h1>' +
+      '</div>';
+    } else if (mode === 'exercise_instruction' && d.exercise) {
+      bodyHtml = '<div>' +
+        '<span class="badge badge-blue" style="font-size:1rem;padding:6px 14px;">INSTRUKSI LATIHAN (' + (d.exercise.responseScope === 'group' ? 'KELOMPOK' : 'INDIVIDU') + ')</span>' +
+        '<h1 class="projector-title" style="margin-top:16px;">' + UI.escapeHtml(d.exercise.exerciseTitle) + '</h1>' +
+        '<div class="card"><p class="projector-lead" style="margin:0;">' + UI.escapeHtml(d.exercise.instructions) + '</p></div>' +
+        '<div class="kpi-box" style="display:inline-block;"><div class="kpi-label">Jawaban Terkirim</div><div class="kpi-value">' + d.stats.submittedCount + '</div></div>' +
+      '</div>';
+    } else if (mode === 'response_counter' || mode === 'timer') {
+      var rem = d.exerciseControl && d.exerciseControl.timerEndAt ? AppState.getRemainingSeconds(d.exerciseControl.timerEndAt) : null;
+      bodyHtml = '<div style="text-align:center;">' +
+        '<h2 style="font-size:1.8rem;color:var(--text-secondary);">' + UI.escapeHtml(d.exercise ? d.exercise.exerciseTitle : (d.session ? d.session.sessionTitle : 'RUANG PM')) + '</h2>' +
+        (mode === 'timer' && rem !== null
+          ? '<div class="projector-big-num" data-timer-end="' + UI.escapeHtml(d.exerciseControl.timerEndAt) + '">' + AppState.formatCountdown(rem) + '</div><p class="projector-lead">Sisa waktu pengerjaan</p>'
+          : '<div class="projector-big-num">' + d.stats.submittedCount + '</div><p class="projector-lead">Jawaban telah terkirim</p>') +
+      '</div>';
+    } else if (mode === 'aggregate_result' || mode === 'group_comparison') {
+      if (!d.exerciseControl || !d.exerciseControl.aggregateVisible) {
+        bodyHtml = '<div style="text-align:center;">' +
+          '<h2 class="projector-title">' + UI.escapeHtml(d.exercise ? d.exercise.exerciseTitle : 'Progres Pengisian') + '</h2>' +
+          '<div class="projector-big-num">' + d.stats.submittedCount + '</div>' +
+          '<p class="projector-lead">Jawaban valid terkirim. Hasil gabungan akan ditampilkan setelah dibuka oleh fasilitator.</p>' +
+        '</div>';
+      } else {
+        bodyHtml = '<h2 class="projector-title" style="font-size:2rem;">' + UI.escapeHtml(d.exercise ? d.exercise.exerciseTitle : 'Hasil Gabungan') + '</h2>' +
+          AnalysisView.renderAggregate(d.aggregate, { forProjector: true });
+      }
+    } else if ((mode === 'idea_wall' || mode === 'idea_voting') && d.ideaWall) {
+      var iw = d.ideaWall;
+      var list = mode === 'idea_voting' ? iw.topFiveIdeas : iw.approvedIdeas;
+      bodyHtml = '<h2 class="projector-title" style="font-size:2rem;">' + (mode === 'idea_voting' ? '5 Gagasan Prioritas Perbaikan Organisasi' : 'Dinding Gagasan Perbaikan Organisasi') + '</h2>' +
+        (list.length === 0
+          ? UI.emptyState('Menunggu jawaban peserta...', 'Gagasan yang telah disetujui fasilitator akan tampil di layar ini.')
+          : '<div style="display:grid;gap:14px;">' + list.map(function(idea, idx) {
+              return '<div class="card" style="margin:0;display:flex;justify-content:space-between;align-items:center;gap:18px;">' +
+                '<div><span class="badge badge-blue">' + UI.escapeHtml(idea.category) + '</span>' +
+                '<p style="font-size:1.35rem;font-weight:600;margin:8px 0 0;">' + (mode === 'idea_voting' ? '#' + (idx + 1) + ' — ' : '') + UI.escapeHtml(idea.ideaText) + '</p></div>' +
+                '<div style="font-family:var(--font-display);font-size:1.9rem;font-weight:800;color:var(--green-primary);white-space:nowrap;">' + idea.voteCount + ' suara</div>' +
+              '</div>';
+            }).join('') + '</div>');
+    } else if (mode === 'session_summary' && d.session) {
+      bodyHtml = '<div>' +
+        '<span class="badge badge-green" style="font-size:1rem;">KESIMPULAN SESI ' + d.session.sessionOrder + '</span>' +
+        '<h1 class="projector-title" style="margin-top:12px;">' + UI.escapeHtml(d.session.sessionTitle) + '</h1>' +
+        '<div class="card"><ul style="font-size:1.3rem;">' +
+          (d.session.keyTakeaways || []).map(function(t) { return '<li style="margin-bottom:10px;">' + UI.escapeHtml(t) + '</li>'; }).join('') +
+        '</ul></div>' +
+      '</div>';
+    } else {
+      bodyHtml = UI.emptyState('Menunggu jawaban peserta...', 'Layar proyektor mengikuti pengaturan fasilitator secara otomatis.');
+    }
+
+    root.innerHTML = '<div class="projector-shell">' +
+      (d.batch.mode === 'demo' ? '<div class="demo-banner">MODE DEMO — Tampilan Simulasi</div>' : '') +
+      '<header class="projector-header">' +
+        '<div><strong style="font-size:1.2rem;letter-spacing:0.03em;">RUANG PM</strong> · <span>' + UI.escapeHtml(d.batch.batchName) + '</span> · <strong>Kode: ' + UI.escapeHtml(d.batch.batchCode) + '</strong></div>' +
+        '<div style="display:flex;align-items:center;gap:12px;">' +
+          '<span id="connection-status-slot">' + UI.connectionBadge(AppState) + '</span>' +
+          '<button type="button" class="btn btn-secondary btn-sm" onclick="ProjectorView.toggleFullscreen()">Layar Penuh</button>' +
+        '</div>' +
+      '</header>' +
+      '<main id="main-content" class="projector-body">' + bodyHtml + '</main>' +
+    '</div>';
+  }
+};
+</script>

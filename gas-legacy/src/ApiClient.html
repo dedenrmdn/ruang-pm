@@ -1,0 +1,84 @@
+<script>
+/**
+ * ApiClient.html — Komunikasi terstandar dengan backend Google Apps Script (google.script.run)
+ * menggunakan withSuccessHandler dan withFailureHandler serta pengelolaan status koneksi.
+ */
+window.ApiClient = {
+  _inFlight: {},
+
+  call: function(fnName, args, opts) {
+    var options = opts || {};
+    var self = this;
+    var dedupKey = options.dedupKey || null;
+
+    if (dedupKey && self._inFlight[dedupKey]) {
+      return Promise.resolve({ ok: false, errorCode: 'IN_FLIGHT', skipped: true });
+    }
+
+    if (dedupKey) self._inFlight[dedupKey] = true;
+    if (!options.silent && window.AppState) {
+      AppState.setSyncing(true);
+    }
+
+    return new Promise(function(resolve) {
+      var finish = function(res, isNetworkErr) {
+        if (dedupKey) delete self._inFlight[dedupKey];
+        if (window.AppState) {
+          AppState.setSyncing(false);
+          if (isNetworkErr) {
+            AppState.setOffline(true);
+          } else {
+            AppState.setOffline(false);
+            if (res && res.ok) AppState.markSynced();
+          }
+        }
+        resolve(res);
+      };
+
+      var callArgs = Array.isArray(args) ? args : [];
+
+      // Mode produksi Google Apps Script
+      if (typeof google !== 'undefined' && google.script && google.script.run) {
+        var runner = google.script.run
+          .withSuccessHandler(function(res) {
+            if (!res || typeof res !== 'object') {
+              finish({ ok: false, errorCode: 'INVALID_RESPONSE', message: 'Respons server tidak valid.' }, false);
+              return;
+            }
+            finish(res, false);
+          })
+          .withFailureHandler(function(err) {
+            var msg = (err && err.message && err.message.indexOf('NetworkError') !== -1)
+              ? 'Koneksi terputus. Draf Anda tetap tersimpan di perangkat ini — silakan coba lagi.'
+              : 'Gagal terhubung ke server. Periksa koneksi internet Anda lalu coba kembali.';
+            finish({ ok: false, errorCode: 'CONNECTION_ERROR', message: msg }, true);
+          });
+
+        if (typeof runner[fnName] !== 'function') {
+          finish({ ok: false, errorCode: 'UNKNOWN_ENDPOINT', message: 'Fungsi server tidak ditemukan: ' + fnName }, false);
+          return;
+        }
+        runner[fnName].apply(runner, callArgs);
+        return;
+      }
+
+      // Harness lokal opsional untuk uji pratinjau tanpa GAS
+      if (window.__MOCK_GAS_API__ && typeof window.__MOCK_GAS_API__[fnName] === 'function') {
+        try {
+          var mockRes = window.__MOCK_GAS_API__[fnName].apply(null, callArgs);
+          setTimeout(function() { finish(mockRes, false); }, 30);
+        } catch (e) {
+          finish({ ok: false, errorCode: 'MOCK_ERROR', message: e.message }, false);
+        }
+        return;
+      }
+
+      finish({
+        ok: false,
+        errorCode: 'NO_RUNTIME',
+        message: 'Lingkungan Google Apps Script tidak terdeteksi.'
+      }, true);
+    });
+  }
+};
+</script>

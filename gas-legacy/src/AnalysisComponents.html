@@ -1,0 +1,339 @@
+<script>
+/**
+ * AnalysisComponents.html — Merender hasil analisis individu, hasil agregat fasilitator/proyektor,
+ * laporan pembelajaran individu (print-friendly), dan laporan organisasi Penabulu.
+ */
+window.AnalysisView = {
+  renderIndividual: function(exerciseId, analysis) {
+    if (!analysis) return '';
+    var html = '<div class="card" style="border-left:4px solid var(--green-primary);">' +
+      '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;">' +
+        '<h3>Hasil Analisis Pribadi Anda</h3>' +
+        '<span class="badge badge-green">Dihitung Otomatis (Deterministik)</span>' +
+      '</div>';
+
+    if (exerciseId === 'TIME_ALLOCATION' && analysis.threeCategories) {
+      var tc = analysis.threeCategories;
+      html += '<div class="grid-3" style="margin-bottom:14px;">' +
+        '<div class="kpi-box"><div class="kpi-label">A — Pelaksanaan & Administrasi</div><div class="kpi-value">' + tc.A.value + '%</div></div>' +
+        '<div class="kpi-box"><div class="kpi-label">B — Koordinasi Eksternal</div><div class="kpi-value" style="color:var(--blue-analysis);">' + tc.B.value + '%</div></div>' +
+        '<div class="kpi-box"><div class="kpi-label">C — Fungsi Manajerial Lainnya</div><div class="kpi-value" style="color:var(--green-primary);">' + tc.C.value + '%</div></div>' +
+      '</div>';
+
+      var threeItems = [
+        { label: tc.A.label, value: tc.A.value, color: '#D4A052' },
+        { label: tc.B.label, value: tc.B.value, color: '#789BBF' },
+        { label: tc.C.label, value: tc.C.value, color: '#244C40' }
+      ];
+      html += Charts.renderStackedBar(threeItems, { title: 'Perbandingan Tiga Kategori Utama' });
+      html += '<div class="grid-2">' +
+        Charts.renderDonut(threeItems, { title: 'Proporsi 3 Kategori', centerLabel: '100%', centerSub: 'Total Waktu' }) +
+        Charts.renderHorizontalBars((analysis.categories || []).map(function(c) {
+          return { label: c.label, value: c.value, color: c.group === 'A' ? '#D4A052' : (c.group === 'B' ? '#789BBF' : '#397B69') };
+        }), { title: 'Rincian 7 Kategori Waktu', max: 100, unit: '%' }) +
+      '</div>';
+      html += '<div class="callout"><div class="callout-title">Refleksi Otomatis</div><p>' + UI.escapeHtml(analysis.narrative) + '</p>' +
+        '<p style="font-size:0.88rem;color:var(--text-secondary);margin-bottom:0;">' + UI.escapeHtml(analysis.externalCoordinationNote) + '</p></div>';
+    } else if (exerciseId === 'CAPACITY_SELF_ASSESSMENT' && analysis.dimensions) {
+      html += '<div class="grid-3" style="margin-bottom:14px;">' +
+        '<div class="kpi-box"><div class="kpi-label">Rata-rata Persepsi</div><div class="kpi-value">' + analysis.average + ' / 5</div></div>' +
+        '<div class="kpi-box"><div class="kpi-label">Dimensi Tertinggi</div><div class="kpi-sub" style="font-weight:700;color:var(--green-dark);margin-top:6px;">' + UI.escapeHtml((analysis.highestDimensions || []).map(function(d) { return d.label + ' (' + d.score + ')'; }).join(', ')) + '</div></div>' +
+        '<div class="kpi-box"><div class="kpi-label">Area Penguatan</div><div class="kpi-sub" style="font-weight:700;color:var(--yellow-reflection);margin-top:6px;">' + UI.escapeHtml((analysis.lowestDimensions || []).map(function(d) { return d.label + ' (' + d.score + ')'; }).join(', ')) + '</div></div>' +
+      '</div>';
+      html += Charts.renderRadar(analysis.dimensions.map(function(d) { return { label: d.label, value: d.score }; }), { title: 'Peta Kapasitas Mandiri (8 Dimensi)', max: 5 });
+      html += '<div class="callout info"><p>' + UI.escapeHtml(analysis.narrative) + '</p></div>';
+    } else if (exerciseId === 'PROJECT_READINESS_CHECK') {
+      if (!analysis.calculable) {
+        html += '<div class="callout warning"><p>' + UI.escapeHtml(analysis.narrative) + '</p></div>';
+      } else {
+        html += '<div class="grid-4" style="margin-bottom:14px;">' +
+          '<div class="kpi-box"><div class="kpi-label">Skor Kelengkapan</div><div class="kpi-value">' + analysis.overallPercentage + '%</div><div class="kpi-sub">' + analysis.totalRelevant + ' indikator relevan</div></div>' +
+          '<div class="kpi-box"><div class="kpi-label">Digunakan Baik (2)</div><div class="kpi-value" style="color:var(--green-primary);">' + (analysis.wellUsed || []).length + '</div></div>' +
+          '<div class="kpi-box"><div class="kpi-label">Belum Konsisten (1)</div><div class="kpi-value" style="color:var(--yellow-reflection);">' + (analysis.inconsistent || []).length + '</div></div>' +
+          '<div class="kpi-box"><div class="kpi-label">Belum Tersedia (0)</div><div class="kpi-value" style="color:var(--red-risk);">' + (analysis.notAvailable || []).length + '</div></div>' +
+        '</div>';
+        html += Charts.renderRadar((analysis.dimensionScores || []).map(function(d) {
+          return { label: d.label, value: d.percentage === null ? 0 : d.percentage };
+        }), { title: 'Profil Kelengkapan 8 Dimensi (%)', max: 100, unit: '%' });
+        html += '<div class="grid-2">' +
+          '<div class="card-muted"><h4>Belum Tersedia (' + analysis.notAvailable.length + ')</h4>' +
+            (analysis.notAvailable.length ? '<ul>' + analysis.notAvailable.map(function(x) { return '<li>' + UI.escapeHtml(x.label) + ' <small>(' + UI.escapeHtml(x.dimension) + ')</small></li>'; }).join('') + '</ul>' : '<p>Semua instrumen relevan sudah tersedia.</p>') +
+          '</div>' +
+          '<div class="card-muted"><h4>Belum Digunakan Konsisten (' + analysis.inconsistent.length + ')</h4>' +
+            (analysis.inconsistent.length ? '<ul>' + analysis.inconsistent.map(function(x) { return '<li>' + UI.escapeHtml(x.label) + ' <small>(' + UI.escapeHtml(x.dimension) + ')</small></li>'; }).join('') + '</ul>' : '<p>Tidak ada instrumen berstatus belum konsisten.</p>') +
+          '</div>' +
+        '</div>';
+        if (analysis.priorityRecommendations && analysis.priorityRecommendations.length) {
+          html += '<div class="callout"><div class="callout-title">Rekomendasi Prioritas Perbaikan</div><ul>' +
+            analysis.priorityRecommendations.map(function(r) { return '<li>' + UI.escapeHtml(r) + '</li>'; }).join('') + '</ul></div>';
+        }
+      }
+    } else if (exerciseId === 'RISK_MATRIX' && analysis.risks) {
+      html += Charts.renderRiskMatrix5x5(analysis.risks, analysis.thresholds, 'Posisi Risiko Sebelum (A) dan Sesudah Mitigasi (B)');
+      html += '<div class="table-wrap"><table class="data-table"><thead><tr><th>Risiko</th><th>Awal</th><th>Setelah Mitigasi</th><th>Perubahan</th></tr></thead><tbody>';
+      for (var i = 0; i < analysis.risks.length; i++) {
+        var r = analysis.risks[i];
+        html += '<tr>' +
+          '<td><strong>' + UI.escapeHtml(r.description) + '</strong>' +
+            (r.increasedWarning ? '<div class="callout warning" style="margin:6px 0;padding:8px;">' + UI.escapeHtml(r.increaseWarningMessage) + '</div>' : '') +
+            (r.escalationNotice ? '<div class="callout danger" style="margin:6px 0;padding:8px;">' + UI.escapeHtml(r.escalationNotice) + '</div>' : '') +
+          '</td>' +
+          '<td>' + r.probBefore + ' × ' + r.impactBefore + ' = <strong>' + r.scoreBefore + '</strong> (' + UI.escapeHtml(r.categoryBefore.label) + ')</td>' +
+          '<td>' + r.probAfter + ' × ' + r.impactAfter + ' = <strong>' + r.scoreAfter + '</strong> (' + UI.escapeHtml(r.categoryAfter.label) + ')</td>' +
+          '<td>' + UI.escapeHtml(r.changeText) + '</td>' +
+        '</tr>';
+      }
+      html += '</tbody></table></div>';
+    } else if (exerciseId === 'PROJECT_HEALTH_SIMULATOR' && analysis.statusCounts) {
+      var sc = analysis.statusCounts;
+      html += '<div class="grid-4" style="margin-bottom:12px;">' +
+        '<div class="kpi-box"><div class="kpi-label">Merah</div><div class="kpi-value" style="color:var(--red-risk);">' + sc.merah + '</div></div>' +
+        '<div class="kpi-box"><div class="kpi-label">Kuning</div><div class="kpi-value" style="color:var(--yellow-reflection);">' + sc.kuning + '</div></div>' +
+        '<div class="kpi-box"><div class="kpi-label">Hijau</div><div class="kpi-value" style="color:var(--green-primary);">' + sc.hijau + '</div></div>' +
+        '<div class="kpi-box"><div class="kpi-label">Belum Cukup Data</div><div class="kpi-value" style="color:var(--text-secondary);">' + sc.abu_abu + '</div></div>' +
+      '</div>';
+      html += '<div class="callout info"><p>' + UI.escapeHtml(analysis.narrative) + '</p></div>';
+    } else if (analysis.narrative || analysis.summary) {
+      html += '<div class="callout"><p>' + UI.escapeHtml(analysis.narrative || analysis.summary) + '</p></div>';
+    }
+
+    if (analysis.reflectionQuestions && analysis.reflectionQuestions.length) {
+      html += '<div class="card-muted"><h4>Pertanyaan Refleksi Pribadi</h4><ul>' +
+        analysis.reflectionQuestions.map(function(q) { return '<li>' + UI.escapeHtml(q) + '</li>'; }).join('') +
+      '</ul></div>';
+    }
+
+    if (analysis.limitation) {
+      html += '<p style="font-size:0.84rem;color:var(--text-secondary);margin-top:10px;"><strong>Keterbatasan Interpretasi:</strong> ' + UI.escapeHtml(analysis.limitation) + '</p>';
+    }
+
+    html += '</div>';
+    return html;
+  },
+
+  /**
+   * Merender hasil agregat untuk fasilitator atau proyektor.
+   */
+  renderAggregate: function(agg, opts) {
+    var o = opts || {};
+    if (!agg) return UI.emptyState('Belum ada data', 'Pilih latihan untuk melihat hasil agregat.');
+    if (agg.empty) {
+      return UI.emptyState(
+        o.forProjector ? 'Menunggu jawaban peserta...' : 'Belum ada jawaban terkirim',
+        o.forProjector
+          ? 'Grafik akan muncul otomatis segera setelah peserta mengirimkan jawaban.'
+          : 'Buka latihan pada menu Kendali Sesi agar peserta dapat mulai mengisi.'
+      );
+    }
+    if (agg.hiddenForPrivacy) {
+      return '<div class="callout warning"><div class="callout-title">Perlindungan Privasi Agregat</div><p>' + UI.escapeHtml(agg.message) + '</p></div>';
+    }
+
+    var html = '';
+    var exId = agg.exerciseId;
+
+    if (exId === 'TIME_ALLOCATION' && agg.threeCategories) {
+      var tc = agg.threeCategories;
+      html += '<div class="grid-3" style="margin-bottom:14px;">' +
+        '<div class="kpi-box"><div class="kpi-label">Pelaksanaan & Administrasi</div><div class="kpi-value">' + tc.A.mean + '%</div><div class="kpi-sub">Median ' + tc.A.median + '%' + (tc.A.min !== null ? ' · Rentang ' + tc.A.min + '–' + tc.A.max + '%' : '') + '</div></div>' +
+        '<div class="kpi-box"><div class="kpi-label">Koordinasi Eksternal</div><div class="kpi-value" style="color:var(--blue-analysis);">' + tc.B.mean + '%</div><div class="kpi-sub">Median ' + tc.B.median + '%</div></div>' +
+        '<div class="kpi-box"><div class="kpi-label">Fungsi Manajerial Lainnya</div><div class="kpi-value" style="color:var(--green-primary);">' + tc.C.mean + '%</div><div class="kpi-sub">Median ' + tc.C.median + '%' + (tc.C.min !== null ? ' · Rentang ' + tc.C.min + '–' + tc.C.max + '%' : '') + '</div></div>' +
+      '</div>';
+      var three = [
+        { label: tc.A.label, value: tc.A.mean, color: '#D4A052' },
+        { label: tc.B.label, value: tc.B.mean, color: '#789BBF' },
+        { label: tc.C.label, value: tc.C.mean, color: '#244C40' }
+      ];
+      html += '<div class="grid-2">' +
+        Charts.renderDonut(three, { title: 'Rata-rata 3 Kategori (N=' + agg.validResponseCount + ')', centerLabel: agg.validResponseCount + ' PM', centerSub: 'Jawaban valid' }) +
+        Charts.renderHorizontalBars((agg.categoryStats || []).map(function(c) {
+          return { label: c.label, value: c.mean, sub: '(Med ' + c.median + '%)', color: c.group === 'A' ? '#D4A052' : (c.group === 'B' ? '#789BBF' : '#397B69') };
+        }), { title: 'Rata-rata 7 Kategori Alokasi Waktu', max: 60, unit: '%' }) +
+      '</div>';
+      if (agg.roundingNote) html += '<p style="font-size:0.84rem;color:var(--text-secondary);">' + UI.escapeHtml(agg.roundingNote) + '</p>';
+    } else if (exId === 'CAPACITY_SELF_ASSESSMENT' && agg.dimensionStats) {
+      html += '<div class="grid-2">' +
+        Charts.renderRadar(agg.dimensionStats.map(function(d) { return { label: d.label, value: d.mean }; }), { title: 'Rata-rata Persepsi Kapasitas (N=' + agg.validResponseCount + ')', max: 5 }) +
+        Charts.renderHorizontalBars(agg.dimensionStats.map(function(d) {
+          return { label: d.label, value: d.mean, sub: '(SD ' + d.stdDev + ')', color: d.mean < 3 ? '#D4A052' : '#397B69' };
+        }), { title: 'Rata-rata & Keragaman per Dimensi (1–5)', max: 5, unit: '' }) +
+      '</div>';
+    } else if (exId === 'LEARNING_EXPECTATIONS' && agg.categories) {
+      html += Charts.renderHorizontalBars(agg.categories.map(function(c) {
+        return { label: c.label, value: c.percentage, sub: '(' + c.count + ' peserta)' };
+      }), { title: 'Distribusi Kategori Tantangan (N=' + agg.validResponseCount + ')', max: 100, unit: '%' });
+    } else if (exId === 'PM_ROLE_CLASSIFICATION' && agg.situationStats) {
+      html += '<div class="table-wrap"><table class="data-table"><thead><tr><th>Situasi</th><th>Pilihan Terbanyak</th><th>Kerjakan Langsung</th><th>Kesepakatan</th></tr></thead><tbody>' +
+        agg.situationStats.map(function(s) {
+          return '<tr><td>' + UI.escapeHtml(s.title) + '</td><td><strong>' + UI.escapeHtml(s.topOption) + '</strong></td><td>' + s.directWorkPct + '%</td><td>' + s.agreementPct + '%</td></tr>';
+        }).join('') +
+      '</tbody></table></div>';
+      if (agg.discussionPrompts && agg.discussionPrompts.length) {
+        html += '<div class="callout info"><div class="callout-title">Pertanyaan Diskusi Otomatis</div><ul>' +
+          agg.discussionPrompts.map(function(p) { return '<li>' + UI.escapeHtml(p) + '</li>'; }).join('') + '</ul></div>';
+      }
+    } else if (exId === 'PM_DEPENDENCY_REFLECTION' && agg.options) {
+      html += Charts.renderHorizontalBars(agg.options.map(function(opt) {
+        return { label: opt.label, value: opt.percentage, sub: '(' + opt.count + ' peserta)' };
+      }), { title: 'Ketergantungan Proyek Selama 2 Minggu (N=' + agg.validResponseCount + ')', max: 100, unit: '%' });
+    } else if (exId === 'PROJECT_READINESS_CHECK' && agg.dimensionStats) {
+      html += '<div class="kpi-box" style="margin-bottom:14px;"><div class="kpi-label">Rata-rata Kelengkapan Instrumen Proyek (N=' + agg.validResponseCount + ')</div><div class="kpi-value">' + (agg.averageCompleteness !== null ? agg.averageCompleteness + '%' : '-') + '</div></div>';
+      html += Charts.renderHorizontalBars(agg.dimensionStats.map(function(d) {
+        return { label: d.label, value: d.meanPercentage || 0 };
+      }), { title: 'Peta Kesenjangan per Dimensi (%)', max: 100, unit: '%' });
+      html += '<div class="grid-2">' +
+        '<div class="card-muted"><h4>Paling Sering Belum Tersedia (0)</h4><ol>' +
+          (agg.mostMissingInstruments || []).map(function(x) { return '<li>' + UI.escapeHtml(x.label) + ' (' + x.c0 + ' proyek)</li>'; }).join('') +
+        '</ol></div>' +
+        '<div class="card-muted"><h4>Tersedia Namun Belum Konsisten (1)</h4><ol>' +
+          (agg.mostInconsistentInstruments || []).map(function(x) { return '<li>' + UI.escapeHtml(x.label) + ' (' + x.c1 + ' proyek)</li>'; }).join('') +
+        '</ol></div>' +
+      '</div>';
+    } else if (exId === 'MINIMUM_PROJECT_STANDARD' && agg.groupMatrix) {
+      html += '<div class="table-wrap"><table class="data-table"><thead><tr><th>Kelompok</th><th>Standar Minimum</th><th>Disesuaikan Skala</th><th>Perlu Dikembangkan Organisasi</th><th>Dukungan Unit Lain</th></tr></thead><tbody>' +
+        agg.groupMatrix.map(function(g) {
+          return '<tr><td><strong>' + UI.escapeHtml(g.groupName) + '</strong></td>' +
+            '<td>' + UI.escapeHtml(g.answers.minimum_standard || '-') + '</td>' +
+            '<td>' + UI.escapeHtml(g.answers.scalable_instruments || '-') + '</td>' +
+            '<td>' + UI.escapeHtml(g.answers.org_to_develop || '-') + '</td>' +
+            '<td>' + UI.escapeHtml(g.answers.unit_support_needed || '-') + '</td></tr>';
+        }).join('') +
+      '</tbody></table></div>';
+    } else if (exId === 'PROJECT_HEALTH_SIMULATOR' && agg.matrixRows) {
+      html += this.renderHealthMatrix(agg, !o.forProjector);
+    } else if (exId === 'CORRECTIVE_ACTION_PLAN' && agg.groupPlans) {
+      for (var g = 0; g < agg.groupPlans.length; g++) {
+        var gp = agg.groupPlans[g];
+        html += '<div class="card-muted"><h4>' + UI.escapeHtml(gp.groupName) + ' — Tindakan Prioritas (' + gp.priorities.length + ')</h4>' +
+          '<div class="table-wrap"><table class="data-table"><thead><tr><th>Persoalan</th><th>Akar Persoalan</th><th>Tindakan Prioritas</th><th>PIC & Tenggat</th><th>Eskalasi</th></tr></thead><tbody>' +
+          gp.priorities.map(function(r) {
+            return '<tr><td>' + UI.escapeHtml(r.issue) + '</td><td>' + UI.escapeHtml(r.rootCause) + '</td><td><strong>' + UI.escapeHtml(r.action) + '</strong></td><td>' + UI.escapeHtml(r.owner) + ' (' + UI.escapeHtml(r.deadline) + ')</td><td>' + UI.escapeHtml(r.escalation) + '</td></tr>';
+          }).join('') +
+        '</tbody></table></div></div>';
+      }
+    } else if (exId === 'DECISION_SIMULATOR' && agg.scenarioStats) {
+      for (var s = 0; s < agg.scenarioStats.length; s++) {
+        var sc = agg.scenarioStats[s];
+        if (sc.completedBy === 0) continue;
+        html += Charts.renderHorizontalBars(sc.stage1Choices.map(function(c) {
+          return { label: c.choiceId + '. ' + c.approachTag + ' — ' + c.label.slice(0, 60) + (c.label.length > 60 ? '…' : ''), value: c.percentage, sub: '(' + c.count + ')' };
+        }), { title: sc.title + ' (N=' + sc.completedBy + ')', max: 100, unit: '%' });
+      }
+    } else if (exId === 'RISK_MATRIX' && agg.totalRisksMapped !== undefined) {
+      html += '<div class="grid-3" style="margin-bottom:14px;">' +
+        '<div class="kpi-box"><div class="kpi-label">Total Risiko Dipetakan</div><div class="kpi-value">' + agg.totalRisksMapped + '</div></div>' +
+        '<div class="kpi-box"><div class="kpi-label">Rata-rata Skor Awal</div><div class="kpi-value" style="color:var(--red-risk);">' + agg.averageScoreBefore + '</div></div>' +
+        '<div class="kpi-box"><div class="kpi-label">Rata-rata Setelah Mitigasi</div><div class="kpi-value" style="color:var(--green-primary);">' + agg.averageScoreAfter + '</div></div>' +
+      '</div>';
+    } else if (exId === 'ORGANISATIONAL_ROLE_MATRIX' && agg.situationStats) {
+      html += '<div class="table-wrap"><table class="data-table"><thead><tr><th>Situasi Kewenangan</th><th>Praktik Saat Ini (Dominan)</th><th>Belum Jelas</th><th>Kondisi Diharapkan (Dominan)</th><th>Kesepakatan</th></tr></thead><tbody>' +
+        agg.situationStats.map(function(s) {
+          var currTxt = s.current.validCount === 0 ? '-' : (s.current.hasTie ? 'Seri: ' + s.current.tiedParties.join(' / ') : s.current.dominantParty);
+          var expTxt = s.expected.validCount === 0 ? '-' : (s.expected.hasTie ? 'Seri: ' + s.expected.tiedParties.join(' / ') : s.expected.dominantParty);
+          return '<tr><td>' + UI.escapeHtml(s.title) + '</td><td>' + UI.escapeHtml(currTxt) + '</td><td>' + s.unclearCurrentPct + '%</td><td><strong>' + UI.escapeHtml(expTxt) + '</strong></td><td>' + s.current.agreementRate + '%</td></tr>';
+        }).join('') +
+      '</tbody></table></div>';
+    } else if (exId === 'TRAINING_EVALUATION' && agg.scoresSummary) {
+      html += Charts.renderHorizontalBars(agg.scoresSummary.map(function(x) {
+        return { label: x.label, value: x.mean, sub: '(Median ' + x.median + ')' };
+      }), { title: 'Hasil Evaluasi Pembelajaran (Skala 1–5, N=' + agg.validResponseCount + ')', max: 5, unit: '' });
+    }
+
+    if (agg.narrative) {
+      html += '<div class="callout"><div class="callout-title">Ringkasan Analisis</div><p>' + UI.escapeHtml(agg.narrative) + '</p></div>';
+    }
+    if (agg.limitation) {
+      html += '<p style="font-size:0.84rem;color:var(--text-secondary);"><strong>Catatan Interpretasi:</strong> ' + UI.escapeHtml(agg.limitation) + '</p>';
+    }
+
+    return html;
+  },
+
+  renderHealthMatrix: function(agg, interactive) {
+    window.__HEALTH_MATRIX_CACHE__ = agg;
+    var html = '<div class="grid-2" style="margin-bottom:12px;">' +
+      '<div class="kpi-box"><div class="kpi-label">Kesepakatan Tertinggi</div><div class="kpi-sub" style="font-weight:700;color:var(--green-dark);margin-top:4px;">' +
+        UI.escapeHtml(agg.highestAgreementDimension ? (agg.highestAgreementDimension.label + ' (' + agg.highestAgreementDimension.agreementPct + '%)') : '-') +
+      '</div></div>' +
+      '<div class="kpi-box"><div class="kpi-label">Perbedaan Penilaian Tertinggi</div><div class="kpi-sub" style="font-weight:700;color:var(--yellow-reflection);margin-top:4px;">' +
+        UI.escapeHtml(agg.highestDivergenceDimension ? (agg.highestDivergenceDimension.label + ' (' + agg.highestDivergenceDimension.agreementPct + '%)') : '-') +
+      '</div></div>' +
+    '</div>';
+
+    html += '<div class="table-wrap"><table class="data-table"><thead><tr><th>Dimensi Kesehatan Proyek</th>' +
+      (agg.groups || []).map(function(g) { return '<th>' + UI.escapeHtml(g.groupName) + '</th>'; }).join('') +
+    '</tr></thead><tbody>';
+
+    for (var r = 0; r < (agg.matrixRows || []).length; r++) {
+      var row = agg.matrixRows[r];
+      html += '<tr><td><strong>' + UI.escapeHtml(row.dimensionLabel) + '</strong></td>';
+      for (var c = 0; c < row.cells.length; c++) {
+        var cell = row.cells[c];
+        if (interactive) {
+          html += '<td><button type="button" class="btn btn-secondary btn-sm" style="width:100%;justify-content:flex-start;" onclick="AnalysisView.inspectHealthCell(' + r + ',' + c + ')">' + UI.statusBadge(cell.status) + '</button></td>';
+        } else {
+          html += '<td>' + UI.statusBadge(cell.status) + '</td>';
+        }
+      }
+      html += '</tr>';
+    }
+    html += '</tbody></table></div>';
+    if (interactive) {
+      html += '<p style="font-size:0.84rem;color:var(--text-secondary);">Klik sel status kelompok mana pun untuk melihat bukti, informasi tambahan yang diminta, dan tindakan yang disarankan.</p>';
+    }
+    return html;
+  },
+
+  inspectHealthCell: function(rowIdx, colIdx) {
+    var agg = window.__HEALTH_MATRIX_CACHE__;
+    if (!agg || !agg.matrixRows[rowIdx]) return;
+    var row = agg.matrixRows[rowIdx];
+    var cell = row.cells[colIdx];
+    if (!cell) return;
+    var body = '<p style="margin-bottom:10px;">' + UI.statusBadge(cell.status) + '</p>' +
+      '<div class="field"><label>Bukti / Alasan Penilaian</label><p>' + UI.escapeHtml(cell.evidence || '-') + '</p></div>' +
+      '<div class="field"><label>Informasi Tambahan yang Dibutuhkan</label><p>' + UI.escapeHtml(cell.neededInfo || '-') + '</p></div>' +
+      '<div class="field"><label>Potensi Dampak</label><p>' + UI.escapeHtml(cell.potentialImpact || '-') + '</p></div>' +
+      '<div class="field"><label>Tindakan Disarankan</label><p>' + UI.escapeHtml(cell.recommendedAction || '-') + '</p></div>';
+    UI.openModal(row.dimensionLabel + ' — ' + cell.groupName, body);
+  },
+
+  /**
+   * Laporan Ringkasan Pembelajaran Individu (Print-friendly / Simpan PDF via Browser).
+   */
+  renderParticipantReport: function(report) {
+    if (!report) return UI.loadingCard('Menyiapkan ringkasan pembelajaran pribadi...');
+    var s = report.sections || {};
+    var html = '<div class="card">' +
+      '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:16px;">' +
+        '<div>' +
+          '<span class="badge badge-green">Ringkasan Pembelajaran Individu</span>' +
+          '<h2 style="margin-top:8px;">' + UI.escapeHtml(report.appName) + ' — ' + UI.escapeHtml(report.batch.batchName) + '</h2>' +
+          '<p style="color:var(--text-secondary);margin:0;">Peserta: <strong>' + UI.escapeHtml(report.participant.displayName) + '</strong> (' + UI.escapeHtml(report.participant.participantCode) + ') · Kelompok: ' + UI.escapeHtml(report.participant.groupName) + ' · Dicetak: ' + UI.escapeHtml(report.generatedAtFormatted) + '</p>' +
+        '</div>' +
+        '<button type="button" class="btn btn-primary no-print" onclick="window.print()">Cetak / Simpan PDF</button>' +
+      '</div>' +
+      '<div class="callout info"><p style="margin:0;">' + UI.escapeHtml(report.disclaimer) + '</p></div>' +
+    '</div>';
+
+    if (s.timeAllocation) html += this.renderIndividual('TIME_ALLOCATION', s.timeAllocation.analysis);
+    if (s.capacityMap) html += this.renderIndividual('CAPACITY_SELF_ASSESSMENT', s.capacityMap.analysis);
+    if (s.readinessCheck) html += this.renderIndividual('PROJECT_READINESS_CHECK', s.readinessCheck.analysis);
+    if (s.riskMatrix) html += this.renderIndividual('RISK_MATRIX', s.riskMatrix.analysis);
+
+    // Komitmen 30 Hari
+    html += '<div class="card"><h3>Komitmen Perbaikan 30 Hari</h3>';
+    if (!report.commitments || report.commitments.length === 0) {
+      html += '<p style="color:var(--text-secondary);">Belum ada komitmen yang dicatat. Lengkapi pada Sesi 6 atau menu Komitmen Perbaikan.</p>';
+    } else {
+      html += '<div class="table-wrap"><table class="data-table"><thead><tr><th>Jenis</th><th>Tindakan</th><th>Tenggat</th><th>Indikator</th><th>Status</th></tr></thead><tbody>' +
+        report.commitments.map(function(c) {
+          return '<tr><td><strong>' + UI.escapeHtml(c.commitmentType) + '</strong></td><td>' + UI.escapeHtml(c.actionDescription) + '</td><td>' + UI.escapeHtml(c.deadline || '-') + '</td><td>' + UI.escapeHtml(c.successIndicator || '-') + '</td><td>' + UI.escapeHtml(c.implementationStatus) + '</td></tr>';
+        }).join('') +
+      '</tbody></table></div>';
+    }
+    html += '</div>';
+    return html;
+  }
+};
+</script>

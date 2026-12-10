@@ -1,0 +1,1123 @@
+<script>
+/**
+ * FacilitatorView.html — Layar Presentasi Interaktif Fasilitator + Proyektor Terpadu (1 Link).
+ * Dirancang seperti slide presentasi interaktif (Mentimeter/Slide Deck):
+ * - Pindah slide instan (0ms optimistic UI) + sinkron otomatis ke halaman peserta.
+ * - Kendali 1-klik langsung di slide latihan (Buka/Tutup Pengisian, Hasil Agregat Live, Pembahasan, Timer).
+ * - Panel Internal & Rekap terpisah dalam overlay khusus untuk persiapan, jeda, dan akhir pelatihan.
+ */
+window.FacilitatorView = {
+  _slides: [],
+  _live: null,
+  _activeBatch: null,
+  _settings: {},
+  _currentSlideId: 'welcome',
+  _navSeq: 0,
+  _panelOpen: false,
+  _panelTab: 'reports', // 'batches' | 'groups' | 'ideas' | 'reports' | 'settings'
+  _keyBound: false,
+
+  start: function() {
+    if (!AppState.facilitatorToken) {
+      this.renderLogin();
+      return;
+    }
+    this._bindKeyboard();
+    this.loadDeckBootstrap();
+  },
+
+  _bindKeyboard: function() {
+    if (this._keyBound) return;
+    this._keyBound = true;
+    document.addEventListener('keydown', function(e) {
+      if (AppState.view !== 'facilitator' || !AppState.facilitatorToken) return;
+      if (FacilitatorView._panelOpen) return;
+      var modal = document.getElementById('modal-root');
+      if (modal && modal.classList.contains('open')) return;
+      var tag = (e.target && e.target.tagName) || '';
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        FacilitatorView.stepSlide(1);
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        FacilitatorView.stepSlide(-1);
+      }
+    });
+  },
+
+  renderLogin: function() {
+    var pub = AppState.publicInfo || {};
+    var root = document.getElementById('app-root');
+    root.innerHTML = '<div class="auth-container">' +
+      '<div class="auth-card">' +
+        '<div class="brand-mark" style="margin-bottom:14px;">' +
+          '<div class="brand-badge">PM</div>' +
+          '<div><div class="brand-title">RUANG PM — Fasilitator &amp; Proyektor</div><div class="brand-sub">Layar Presentasi Interaktif &amp; Kendali Kelas</div></div>' +
+        '</div>' +
+        '<h2 style="margin-bottom:8px;">Masuk Layar Presentasi Fasilitator</h2>' +
+        '<p style="color:var(--text-secondary);font-size:0.92rem;">Satu layar terpadu untuk memandu materi di proyektor, membuka form peserta secara bertahap, dan menampilkan hasil agregat secara langsung.</p>' +
+        (pub.canGoogleFacilitatorLogin
+          ? '<div class="callout"><p style="margin-bottom:8px;">Akun Google terotorisasi terdeteksi: <strong>' + UI.escapeHtml(pub.activeGoogleEmailHint) + '</strong></p>' +
+            '<button type="button" class="btn btn-primary" style="width:100%;" onclick="FacilitatorView.loginWithGoogle()">Masuk dengan Akun Google Organisasi</button></div>'
+          : '') +
+        '<div class="field"><label for="fsl-passcode">Kode Akses Fasilitator</label>' +
+          '<div class="field-hint">Masukkan kode fasilitator angkatan (contoh: <code>batch_1_fasilitator</code>) atau kode akses fasilitator utama.</div>' +
+          '<input id="fsl-passcode" type="password" placeholder="Contoh: batch_1_fasilitator" onkeydown="if(event.key===\'Enter\')FacilitatorView.loginWithPasscode()"></div>' +
+        '<button id="btn-fsl-login" type="button" class="btn btn-primary" style="width:100%;" onclick="FacilitatorView.loginWithPasscode()">Buka Layar Presentasi</button>' +
+        '<div style="margin-top:16px;padding-top:12px;border-top:1px solid var(--border-color);display:flex;justify-content:center;">' +
+          '<button type="button" class="btn btn-secondary btn-sm" onclick="App.switchView(\'participant\')">← Pindah ke Halaman Peserta</button>' +
+        '</div>' +
+      '</div>' +
+    '</div>';
+  },
+
+  loginWithGoogle: function() {
+    ApiClient.call('authenticateFacilitator', [{}]).then(this._afterLogin.bind(this));
+  },
+
+  loginWithPasscode: function() {
+    var pass = (document.getElementById('fsl-passcode') || {}).value || '';
+    var btn = document.getElementById('btn-fsl-login');
+    if (btn) btn.disabled = true;
+    ApiClient.call('authenticateFacilitator', [{ passcode: pass }]).then(function(res) {
+      if (btn) btn.disabled = false;
+      FacilitatorView._afterLogin(res);
+    });
+  },
+
+  _afterLogin: function(res) {
+    if (!res.ok) {
+      UI.toast(res.message || 'Gagal masuk fasilitator.', 'error');
+      return;
+    }
+    AppState.facilitatorToken = res.data.token;
+    AppState.facilitatorActor = res.data.actorId;
+    if (res.data.preferredBatchId) {
+      AppState.selectedBatchId = res.data.preferredBatchId;
+    }
+    AppState.saveRoleSession('facilitator', {
+      token: res.data.token,
+      actorId: res.data.actorId,
+      selectedBatchId: AppState.selectedBatchId
+    });
+    UI.toast('Layar presentasi fasilitator siap.', '');
+    this._bindKeyboard();
+    this.loadDeckBootstrap();
+  },
+
+  loadDeckBootstrap: function() {
+    var root = document.getElementById('app-root');
+    root.innerHTML = '<div class="loading-screen"><div class="spinner"></div><p>Menyiapkan slide presentasi RUANG PM...</p></div>';
+
+    ApiClient.call('getFacilitatorDeckBootstrap', [AppState.facilitatorToken, AppState.selectedBatchId || '']).then(function(res) {
+      if (!res.ok) {
+        if (res.errorCode === 'UNAUTHORIZED' || res.errorCode === 'TOKEN_EXPIRED') {
+          AppState.facilitatorToken = null;
+          AppState.saveRoleSession('facilitator', null);
+          FacilitatorView.renderLogin();
+          return;
+        }
+        UI.toast(res.message || 'Gagal memuat layar presentasi.', 'error');
+        return;
+      }
+      var d = res.data;
+      AppState.batches = d.batches || [];
+      FacilitatorView._activeBatch = d.batch;
+      AppState.selectedBatchId = d.batch ? d.batch.batchId : null;
+      FacilitatorView._slides = d.slides || [];
+      FacilitatorView._live = d.live;
+      FacilitatorView._settings = d.settings || {};
+      if (!FacilitatorView._slides.find(function(s) { return s.slideId === FacilitatorView._currentSlideId; })) {
+        FacilitatorView._currentSlideId = (d.slides && d.slides[0]) ? d.slides[0].slideId : 'welcome';
+      }
+      AppState.syncServerClock(d.serverNow);
+
+      FacilitatorView.renderDeck();
+      FacilitatorView.startLivePolling();
+    });
+  },
+
+  startLivePolling: function() {
+    AppState.startPolling(function() {
+      if (!AppState.facilitatorToken || !AppState.selectedBatchId || AppState.view !== 'facilitator') return;
+      if (FacilitatorView._panelOpen) return;
+      var cur = FacilitatorView.getCurrentSlide();
+      if (!cur) return;
+      // Hanya polling saat di slide sambutan (jumlah peserta) atau slide latihan (progres & agregat)
+      // Slide materi / judul / kesimpulan 100% statis -> hemat kuota & nol jeda!
+      if (cur.slideType !== 'welcome' && cur.slideType !== 'exercise') return;
+
+      var mySeq = FacilitatorView._navSeq;
+      var exId = cur.slideType === 'exercise' ? cur.exerciseId : '';
+      return ApiClient.call('pollFacilitatorSlideLive', [AppState.facilitatorToken, AppState.selectedBatchId, exId], {
+        silent: true,
+        dedupKey: 'fsl_live_poll'
+      }).then(function(res) {
+        if (!res || res.skipped || !res.ok) return;
+        // Cegah snap-back: abaikan respons polling lama jika fasilitator sudah pindah slide
+        if (mySeq !== FacilitatorView._navSeq) return;
+        FacilitatorView._mergeLiveMetrics(res.data);
+        AppState.syncServerClock(res.data.serverNow);
+        if (!FacilitatorView._panelOpen) {
+          FacilitatorView.renderSlideStageOnly();
+          FacilitatorView.updateTopCounters();
+        }
+      });
+    }, 4500);
+  },
+
+  _mergeLiveMetrics: function(metrics) {
+    if (!metrics) return;
+    if (!this._live) this._live = {};
+    // Jangan pernah menimpa _currentSlideId dari hasil polling!
+    this._live.participantCount = metrics.participantCount;
+    this._live.groupCount = metrics.groupCount;
+    this._live.totalSubmittedResponses = metrics.totalSubmittedResponses;
+    this._live.submittedCountByExercise = metrics.submittedCountByExercise || this._live.submittedCountByExercise || {};
+    this._live.pendingIdeasCount = metrics.pendingIdeasCount;
+    this._live.controlMap = metrics.controlMap || this._live.controlMap || {};
+    var cur = this.getCurrentSlide();
+    if (cur && cur.slideType === 'exercise' && metrics.exerciseId === cur.exerciseId) {
+      this._live.activeExerciseControl = metrics.activeExerciseControl;
+      this._live.activeAggregate = metrics.activeAggregate;
+      this._live.activeIdeaResults = metrics.activeIdeaResults;
+    }
+  },
+
+  getCurrentSlide: function() {
+    var slides = this._slides || [];
+    if (!slides.length) return null;
+    var activeId = this._currentSlideId;
+    return slides.find(function(s) { return s.slideId === activeId; }) || slides[0];
+  },
+
+  // =========================================================================
+  // NAVIGASI SLIDE INSTAN (0ms LOKAL — ANTI SNAP-BACK) + KENDALI 1-KLIK
+  // =========================================================================
+
+  goToSlide: function(slideId) {
+    var target = this._slides.find(function(s) { return s.slideId === slideId; });
+    if (!target || !AppState.selectedBatchId) return;
+
+    this._navSeq++;
+    var mySeq = this._navSeq;
+    this._currentSlideId = target.slideId;
+
+    // 1. Pindah slide INSTAN di layar (0ms, tidak ada beban Google Sheets!)
+    if (!this._live) this._live = {};
+    this._live.activeAggregate = null;
+    this._live.activeIdeaResults = null;
+    var cMap = this._live.controlMap || {};
+    if (target.slideType === 'exercise') {
+      this._live.activeExerciseControl = cMap[target.sessionId + '::' + target.exerciseId] || {
+        accessStatus: 'locked', discussionVisible: false, aggregateVisible: false, timerEndAt: '', extraConfig: {}
+      };
+    } else {
+      this._live.activeExerciseControl = null;
+    }
+    this.renderDeck();
+
+    // 2. Hanya tarik data live bila masuk ke slide latihan yang sudah menampilkan hasil / Dinding Gagasan
+    if (target.slideType === 'exercise' && (target.isIdeaWall || (this._live.activeExerciseControl && this._live.activeExerciseControl.aggregateVisible))) {
+      ApiClient.call('pollFacilitatorSlideLive', [AppState.facilitatorToken, AppState.selectedBatchId, target.exerciseId], {
+        silent: true
+      }).then(function(res) {
+        if (!res || !res.ok || mySeq !== FacilitatorView._navSeq) return;
+        FacilitatorView._mergeLiveMetrics(res.data);
+        if (!FacilitatorView._panelOpen) {
+          FacilitatorView.renderSlideStageOnly();
+          FacilitatorView.updateTopCounters();
+        }
+      });
+    }
+  },
+
+  stepSlide: function(delta) {
+    var cur = this.getCurrentSlide();
+    if (!cur) return;
+    var nextIdx = Math.max(0, Math.min(this._slides.length - 1, cur.slideIndex + delta));
+    if (nextIdx === cur.slideIndex) return;
+    this.goToSlide(this._slides[nextIdx].slideId);
+  },
+
+  updateActiveExerciseAction: function(actionPayload, toastMsg) {
+    var cur = this.getCurrentSlide();
+    if (!cur || cur.slideType !== 'exercise' || !AppState.selectedBatchId) return;
+    this._navSeq++;
+    var mySeq = this._navSeq;
+    var payload = Object.assign({ slideId: cur.slideId }, actionPayload);
+
+    // Pembaruan UI optimistik agar terasa responsif seketika
+    if (this._live && this._live.activeExerciseControl) {
+      if (actionPayload.accessStatus !== undefined) this._live.activeExerciseControl.accessStatus = actionPayload.accessStatus;
+      if (actionPayload.aggregateVisible !== undefined) this._live.activeExerciseControl.aggregateVisible = Boolean(actionPayload.aggregateVisible);
+      if (actionPayload.discussionVisible !== undefined) this._live.activeExerciseControl.discussionVisible = Boolean(actionPayload.discussionVisible);
+      if (actionPayload.clearTimer) this._live.activeExerciseControl.timerEndAt = '';
+      this.renderSlideStageOnly();
+    }
+
+    ApiClient.call('setLiveDeckSlide', [AppState.facilitatorToken, AppState.selectedBatchId, payload]).then(function(res) {
+      if (!res.ok) {
+        UI.toast(res.message || 'Gagal memperbarui status latihan.', 'error');
+        return;
+      }
+      if (mySeq !== FacilitatorView._navSeq) return;
+      FacilitatorView._mergeLiveMetrics(res.data);
+      AppState.syncServerClock(res.data.serverNow);
+      if (toastMsg) UI.toast(toastMsg, '');
+      FacilitatorView.renderSlideStageOnly();
+      FacilitatorView.updateTopCounters();
+    });
+  },
+
+  _defaultTimerMinutes: function(exerciseId) {
+    var map = {
+      TIME_ALLOCATION: 5,
+      CAPACITY_SELF_ASSESSMENT: 5,
+      LEARNING_EXPECTATIONS: 5,
+      PM_ROLE_CLASSIFICATION: 10,
+      PM_DEPENDENCY_REFLECTION: 5,
+      PROJECT_READINESS_CHECK: 10,
+      MINIMUM_PROJECT_STANDARD: 15,
+      PROJECT_HEALTH_SIMULATOR: 25,
+      CORRECTIVE_ACTION_PLAN: 15,
+      DECISION_SIMULATOR: 15,
+      RISK_MATRIX: 10,
+      ORGANISATIONAL_ROLE_MATRIX: 15,
+      ORGANISATIONAL_IDEA_WALL: 10,
+      TRAINING_EVALUATION: 5,
+      ACTION_COMMITMENT: 5
+    };
+    return map[exerciseId] || 10;
+  },
+
+  openExerciseWithAutoTimer: function() {
+    var cur = this.getCurrentSlide();
+    if (!cur || cur.slideType !== 'exercise') return;
+    var sel = document.getElementById('deck-timer-select');
+    var mins = sel ? Number(sel.value) : this._defaultTimerMinutes(cur.exerciseId);
+    var payload = {
+      accessStatus: 'open',
+      aggregateVisible: false,
+      discussionVisible: false
+    };
+    if (mins > 0) {
+      payload.timerMinutes = mins;
+    } else {
+      payload.clearTimer = true;
+    }
+    this.updateActiveExerciseAction(
+      payload,
+      mins > 0 ? ('Pengisian dibuka di layar peserta & timer ' + mins + ' menit dimulai!') : 'Pengisian dibuka di layar peserta!'
+    );
+  },
+
+  closeExerciseAndShowResults: function() {
+    this.updateActiveExerciseAction({
+      accessStatus: 'closed',
+      clearTimer: true,
+      aggregateVisible: true,
+      discussionVisible: true
+    }, 'Pengisian ditutup — hasil agregat & pembahasan ditampilkan!');
+  },
+
+  toggleResultsAndDiscussion: function(show) {
+    this.updateActiveExerciseAction({
+      aggregateVisible: Boolean(show),
+      discussionVisible: Boolean(show)
+    }, show ? 'Hasil agregat & pembahasan ditampilkan!' : 'Hasil & pembahasan disembunyikan.');
+  },
+
+  extendTimerFiveMinutes: function() {
+    var cur = this.getCurrentSlide();
+    var ctrl = this._live && this._live.activeExerciseControl;
+    var remSec = ctrl && ctrl.timerEndAt ? (AppState.getRemainingSeconds(ctrl.timerEndAt) || 0) : 0;
+    var nextMins = Math.ceil(remSec / 60) + 5;
+    this.updateActiveExerciseAction({ timerMinutes: nextMins }, 'Timer ditambah 5 menit.');
+  },
+
+  toggleFullscreen: function() {
+    if (!document.fullscreenElement) {
+      document.documentElement.requestFullscreen && document.documentElement.requestFullscreen();
+    } else {
+      document.exitFullscreen && document.exitFullscreen();
+    }
+  },
+
+  showCurrentSessionNotes: function() {
+    var cur = this.getCurrentSlide();
+    var n = cur && cur.facilitatorNotes;
+    if (!n) {
+      UI.toast('Buka slide Sesi 0–6 untuk melihat panduan fasilitator.', 'warning');
+      return;
+    }
+    var body =
+      '<div class="field"><label>Tujuan</label><p>' + UI.escapeHtml(n.tujuan) + '</p></div>' +
+      '<div class="field"><label>Durasi</label><p>' + UI.escapeHtml(n.durasi) + '</p></div>' +
+      '<div class="field"><label>Alur Fasilitasi</label><ul>' + (n.alurFasilitasi || []).map(function(x) { return '<li>' + UI.escapeHtml(x) + '</li>'; }).join('') + '</ul></div>' +
+      '<div class="field"><label>Instruksi Membuka Latihan</label><p>' + UI.escapeHtml(n.instruksiLatihan) + '</p></div>' +
+      '<div class="field"><label>Pertanyaan Diskusi</label><ul>' + (n.pertanyaanDiskusi || []).map(function(x) { return '<li>' + UI.escapeHtml(x) + '</li>'; }).join('') + '</ul></div>' +
+      '<div class="callout warning"><div class="callout-title">Hal yang Perlu Diperhatikan</div><p style="margin:0;">' + UI.escapeHtml(n.halDiperhatikan) + '</p></div>' +
+      '<div class="callout"><div class="callout-title">Pesan Utama</div><p style="margin:0;">' + UI.escapeHtml(n.pesanUtama) + '</p></div>' +
+      '<div class="field"><label>Kaitan Praktik Penabulu</label><p>' + UI.escapeHtml(n.kaitanPenabulu) + '</p></div>';
+    UI.openModal('Panduan Fasilitator — ' + cur.sessionTitle, body);
+  },
+
+  // =========================================================================
+  // RENDER LAYAR PRESENTASI TERPADU (PROYEKTOR + KENDALI)
+  // =========================================================================
+
+  renderDeck: function() {
+    var root = document.getElementById('app-root');
+    var batch = this._activeBatch;
+
+    if (!batch) {
+      root.innerHTML = '<div class="auth-container"><div class="auth-card">' +
+        UI.emptyState(
+          'Belum Ada Angkatan Pelatihan',
+          'Buat angkatan produksi baru (mis. batch_1) atau buat Angkatan DEMO untuk mencoba seluruh slide interaktif.',
+          '<div class="btn-row" style="justify-content:center;">' +
+            '<button type="button" class="btn btn-primary" onclick="FacilitatorView.openCreateBatchModal()">+ Buat Angkatan Baru</button>' +
+            '<button type="button" class="btn btn-secondary" onclick="FacilitatorView.createDemoBatch()">+ Buat Angkatan DEMO</button>' +
+          '</div>'
+        ) + '</div></div>';
+      return;
+    }
+
+    var live = this._live || { participantCount: 0, groupCount: 0, pendingIdeasCount: 0 };
+    var cur = this.getCurrentSlide();
+    var totalSlides = this._slides.length;
+    var curIdx = cur ? cur.slideIndex : 0;
+
+    root.innerHTML =
+      '<div class="deck-shell">' +
+        (batch.mode === 'demo' ? '<div class="demo-banner">MODE DEMO — Angkatan simulasi uji coba (terpisah dari data pelatihan aktual).</div>' : '') +
+        '<header class="deck-topbar">' +
+          '<div class="topbar-left">' +
+            '<div class="brand-mark"><div class="brand-badge">PM</div><div><div class="brand-title" style="color:#fff;">RUANG PM</div></div></div>' +
+            '<span class="deck-pill">Kode Peserta: <strong>' + UI.escapeHtml(batch.batchCode) + '</strong></span>' +
+            '<span class="deck-pill" id="deck-top-participants">Peserta: <strong>' + live.participantCount + '</strong> · Kelompok: <strong>' + live.groupCount + '</strong></span>' +
+          '</div>' +
+          '<div class="topbar-right">' +
+            '<span id="connection-status-slot">' + UI.connectionBadge(AppState) + '</span>' +
+            '<button type="button" class="btn btn-secondary btn-sm" onclick="FacilitatorView.showCurrentSessionNotes()">Panduan</button>' +
+            '<button type="button" class="btn btn-secondary btn-sm" onclick="FacilitatorView.openInternalPanel(\'reports\')">' +
+              'Panel Internal &amp; Rekap' + (live.pendingIdeasCount > 0 ? ' (' + live.pendingIdeasCount + ')' : '') +
+            '</button>' +
+            '<button type="button" class="btn btn-secondary btn-sm" onclick="FacilitatorView.toggleFullscreen()">Layar Penuh</button>' +
+          '</div>' +
+        '</header>' +
+
+        '<main id="deck-stage" class="deck-stage"></main>' +
+
+        '<footer class="deck-dock">' +
+          '<button type="button" class="btn btn-secondary btn-sm" ' + (curIdx <= 0 ? 'disabled' : '') + ' onclick="FacilitatorView.stepSlide(-1)">← Sebelumnya</button>' +
+          '<div class="deck-jump-wrap">' +
+            '<select id="deck-slide-select" aria-label="Pilih slide" onchange="FacilitatorView.goToSlide(this.value)">' +
+              this._slides.map(function(s, idx) {
+                var prefix = s.slideType === 'welcome' ? 'Pembuka'
+                  : (s.slideType === 'session_intro' ? 'Sesi ' + s.sessionOrder + ' (Judul)'
+                  : (s.slideType === 'material' ? 'Sesi ' + s.sessionOrder + ' · Materi'
+                  : (s.slideType === 'exercise' ? 'Sesi ' + s.sessionOrder + ' · Latihan'
+                  : 'Sesi ' + s.sessionOrder + ' · Kesimpulan')));
+                return '<option value="' + UI.escapeHtml(s.slideId) + '"' + (cur && cur.slideId === s.slideId ? ' selected' : '') + '>' +
+                  (idx + 1) + '/' + totalSlides + ' — [' + prefix + '] ' + UI.escapeHtml(s.title) +
+                '</option>';
+              }).join('') +
+            '</select>' +
+          '</div>' +
+          '<button type="button" class="btn btn-primary btn-sm" ' + (curIdx >= totalSlides - 1 ? 'disabled' : '') + ' onclick="FacilitatorView.stepSlide(1)">Berikutnya →</button>' +
+        '</footer>' +
+      '</div>' +
+      '<div id="internal-panel-slot"></div>';
+
+    this.renderSlideStageOnly();
+    if (this._panelOpen) this.renderInternalPanel();
+  },
+
+  updateTopCounters: function() {
+    var live = this._live;
+    var el = document.getElementById('deck-top-participants');
+    if (el && live) {
+      el.innerHTML = 'Peserta: <strong>' + live.participantCount + '</strong> · Kelompok: <strong>' + live.groupCount + '</strong>';
+    }
+  },
+
+  renderSlideStageOnly: function() {
+    var stage = document.getElementById('deck-stage');
+    var cur = this.getCurrentSlide();
+    var batch = this._activeBatch;
+    var live = this._live || {};
+    if (!stage || !cur || !batch) return;
+
+    if (cur.slideType === 'welcome') {
+      stage.innerHTML = '<div class="slide-canvas slide-center">' +
+        '<span class="badge badge-green" style="font-size:0.95rem;padding:7px 16px;">YAYASAN PENABULU · PENGEMBANGAN KAPASITAS MANAJER PROYEK</span>' +
+        '<h1 class="slide-h1" style="margin-top:18px;">Dari Menjalankan Kegiatan Menuju Mengelola Proyek.</h1>' +
+        '<p class="slide-lead" style="max-width:760px;margin:0 auto 24px;">' + UI.escapeHtml(batch.batchName) + ' · 6 Jam Efektif (40% Materi · 60% Praktik &amp; Diskusi)</p>' +
+        '<div class="slide-join-box">' +
+          '<div style="font-size:0.95rem;color:var(--text-secondary);font-weight:700;letter-spacing:0.05em;">KODE BERGABUNG PESERTA</div>' +
+          '<div class="slide-join-code">' + UI.escapeHtml(batch.batchCode) + '</div>' +
+          '<div style="font-size:1.05rem;color:var(--text-primary);margin-top:8px;">Peserta sudah bergabung: <strong>' + (live.participantCount || 0) + ' orang</strong> · Kelompok: <strong>' + (live.groupCount || 0) + '</strong></div>' +
+        '</div>' +
+        '<div style="margin-top:22px;"><button type="button" class="btn btn-primary" onclick="FacilitatorView.stepSlide(1)">Mulai Pelatihan (Sesi 0) →</button></div>' +
+      '</div>';
+      return;
+    }
+
+    if (cur.slideType === 'session_intro') {
+      stage.innerHTML = '<div class="slide-canvas">' +
+        '<span class="badge badge-green" style="font-size:0.95rem;padding:6px 14px;">SESI ' + cur.sessionOrder + ' · ' + cur.totalDuration + ' MENIT (' + cur.materialDuration + 'm Materi · ' + cur.practiceDuration + 'm Praktik)</span>' +
+        '<h1 class="slide-h1" style="margin-top:14px;">' + UI.escapeHtml(cur.sessionTitle) + '</h1>' +
+        '<p class="slide-lead">' + UI.escapeHtml(cur.description) + '</p>' +
+        (cur.sparkQuestion ? '<div class="callout warning" style="padding:18px 22px;margin:18px 0;"><div class="callout-title" style="font-size:0.95rem;">Pertanyaan Pemantik</div><p style="font-size:1.3rem;font-weight:700;margin:0;color:var(--text-primary);">“' + UI.escapeHtml(cur.sparkQuestion) + '”</p></div>' : '') +
+        (cur.objectives && cur.objectives.length
+          ? '<div class="card" style="margin-top:16px;"><h3>Tujuan Pembelajaran</h3><ul style="font-size:1.1rem;margin:8px 0 0;">' +
+            cur.objectives.map(function(o) { return '<li style="margin-bottom:6px;">' + UI.escapeHtml(o) + '</li>'; }).join('') +
+            '</ul></div>'
+          : '') +
+      '</div>';
+      return;
+    }
+
+    if (cur.slideType === 'material') {
+      stage.innerHTML = '<div class="slide-canvas">' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;">' +
+          '<span class="badge badge-blue">SESI ' + cur.sessionOrder + ' · MATERI ' + cur.materialOrder + ' / ' + cur.materialTotalInSession + '</span>' +
+          '<span style="font-size:0.86rem;color:var(--text-secondary);">Materi disimak di proyektor · Form latihan muncul di peserta saat latihan dibuka</span>' +
+        '</div>' +
+        '<h1 class="slide-h2">' + UI.escapeHtml(cur.title) + '</h1>' +
+        '<div class="slide-material-body">' + ParticipantView._renderMaterialContent(cur.content) + '</div>' +
+      '</div>';
+      return;
+    }
+
+    if (cur.slideType === 'session_summary') {
+      stage.innerHTML = '<div class="slide-canvas">' +
+        '<span class="badge badge-green">KESIMPULAN &amp; DISKUSI · SESI ' + cur.sessionOrder + '</span>' +
+        '<h1 class="slide-h2" style="margin-top:10px;">' + UI.escapeHtml(cur.sessionTitle) + '</h1>' +
+        '<div class="grid-2" style="margin-top:16px;">' +
+          '<div class="card"><h3>Poin Kesimpulan</h3><ul style="font-size:1.06rem;">' +
+            (cur.keyTakeaways || []).map(function(t) { return '<li style="margin-bottom:8px;">' + UI.escapeHtml(t) + '</li>'; }).join('') +
+          '</ul></div>' +
+          '<div class="card"><h3>Pertanyaan Diskusi Kelas</h3><ul style="font-size:1.06rem;">' +
+            (cur.discussionQuestions || []).map(function(q) { return '<li style="margin-bottom:8px;">' + UI.escapeHtml(q) + '</li>'; }).join('') +
+          '</ul></div>' +
+        '</div>' +
+        (cur.workplaceApplication ? '<div class="callout" style="margin-top:12px;"><div class="callout-title">Penerapan dalam Pekerjaan</div><p style="margin:0;font-size:1.08rem;">' + UI.escapeHtml(cur.workplaceApplication) + '</p></div>' : '') +
+      '</div>';
+      return;
+    }
+
+    // SLIDE LATIHAN INTERAKTIF (Buka Pengisian -> Timer Otomatis -> Tutup Pengisian -> Hasil & Pembahasan Otomatis)
+    if (cur.slideType === 'exercise') {
+      var ctrl = live.activeExerciseControl || { accessStatus: 'locked', aggregateVisible: false, discussionVisible: false, timerEndAt: '', extraConfig: {} };
+      var isOpen = ctrl.accessStatus === 'open';
+      var aggVis = Boolean(ctrl.aggregateVisible);
+      var count = (live.submittedCountByExercise && live.submittedCountByExercise[cur.exerciseId]) || 0;
+      var denom = cur.responseScope === 'group' ? (live.groupCount || 0) : (live.participantCount || 0);
+      var unitLabel = cur.responseScope === 'group' ? 'kelompok' : 'peserta';
+      var rem = ctrl.timerEndAt ? AppState.getRemainingSeconds(ctrl.timerEndAt) : null;
+      var defMin = this._defaultTimerMinutes(cur.exerciseId);
+
+      var specialBtns = '';
+      if (cur.hasProgressiveCase) {
+        var rev = (ctrl.extraConfig && ctrl.extraConfig.revealedStages) || ['base'];
+        specialBtns = '<div class="btn-row" style="margin-top:8px;">' +
+          '<span style="font-size:0.84rem;font-weight:700;color:var(--text-secondary);">Info Kasus Bertahap:</span>' +
+          '<button type="button" class="btn btn-secondary btn-sm" onclick="FacilitatorView.updateActiveExerciseAction({extraConfig:{revealedStages:[\'base\']}},\'Tahap 1 aktif\')">Tahap 1' + (rev.length === 1 ? ' ✓' : '') + '</button>' +
+          '<button type="button" class="btn btn-secondary btn-sm" onclick="FacilitatorView.updateActiveExerciseAction({extraConfig:{revealedStages:[\'base\',\'stage_2_partner_team\']}},\'Tahap 2 dibuka untuk peserta\')">+ Tahap 2 (Mitra &amp; Tim)' + (rev.indexOf('stage_2_partner_team') !== -1 ? ' ✓' : '') + '</button>' +
+          '<button type="button" class="btn btn-secondary btn-sm" onclick="FacilitatorView.updateActiveExerciseAction({extraConfig:{revealedStages:[\'base\',\'stage_2_partner_team\',\'stage_3_community_donor\']}},\'Tahap 3 dibuka untuk peserta\')">+ Tahap 3 (Warga &amp; Donor)' + (rev.indexOf('stage_3_community_donor') !== -1 ? ' ✓' : '') + '</button>' +
+        '</div>';
+      }
+      if (cur.isIdeaWall) {
+        var vOpen = Boolean(ctrl.extraConfig && ctrl.extraConfig.votingOpen);
+        specialBtns = '<div class="btn-row" style="margin-top:8px;">' +
+          '<button type="button" class="btn ' + (vOpen ? 'btn-danger' : 'btn-primary') + ' btn-sm" onclick="FacilitatorView.updateActiveExerciseAction({extraConfig:{votingOpen:' + (!vOpen) + '}},' + (vOpen ? '\'Pemilihan suara ditutup\'' : '\'Pemilihan suara (maks 3) dibuka!\'') + ')">' + (vOpen ? 'Tutup Pemilihan Suara' : 'Buka Pemilihan Suara (Maks 3)') + '</button>' +
+          '<button type="button" class="btn btn-secondary btn-sm" onclick="FacilitatorView.openInternalPanel(\'ideas\')">Moderasi Gagasan (' + (live.pendingIdeasCount || 0) + ' pending)</button>' +
+        '</div>';
+      }
+
+      var contentArea = '';
+      if (cur.isIdeaWall && aggVis && live.activeIdeaResults) {
+        var iw = live.activeIdeaResults;
+        var list = iw.approvedIdeas || [];
+        contentArea = list.length === 0
+          ? UI.emptyState('Menunggu gagasan disetujui...', 'Gagasan peserta masuk ke antrean moderasi. Klik "Moderasi Gagasan" di atas untuk menyetujui agar tampil di layar ini.')
+          : '<div style="display:grid;gap:10px;">' + list.slice(0, 8).map(function(idea, idx) {
+              return '<div class="card" style="margin:0;display:flex;justify-content:space-between;align-items:center;gap:14px;">' +
+                '<div><span class="badge badge-blue">' + UI.escapeHtml(idea.category) + '</span>' +
+                '<p style="font-size:1.15rem;font-weight:600;margin:6px 0 0;">#' + (idx + 1) + ' — ' + UI.escapeHtml(idea.ideaText) + '</p></div>' +
+                '<div style="font-family:var(--font-display);font-size:1.5rem;font-weight:800;color:var(--green-primary);white-space:nowrap;">' + idea.voteCount + ' suara</div>' +
+              '</div>';
+            }).join('') + '</div>';
+      } else if (aggVis) {
+        if (cur.privacyLevel === 'private') {
+          contentArea = '<div class="callout info"><p style="margin:0;">Latihan ini bersifat refleksi/komitmen pribadi. Total pengisian terkumpul: <strong>' + count + ' ' + unitLabel + '</strong>.</p></div>';
+        } else if (live.activeAggregate) {
+          contentArea = AnalysisView.renderAggregate(live.activeAggregate, { forProjector: true });
+        } else {
+          contentArea = UI.loadingCard('Memuat hasil agregat live...');
+        }
+      } else if (isOpen) {
+        // Sedang pengisian: tampilkan TIMER BESAR + PROGRES PENGISIAN (hasil disembunyikan by default)
+        contentArea = '<div class="card" style="text-align:center;padding:30px 20px;background:var(--bg-offwhite);">' +
+          '<div class="grid-2" style="align-items:center;gap:20px;">' +
+            '<div style="padding:14px;background:var(--bg-white);border-radius:12px;border:1px solid var(--border-color);">' +
+              '<div style="font-size:0.9rem;color:var(--text-secondary);font-weight:700;letter-spacing:0.04em;">SISA WAKTU PENGISIAN</div>' +
+              (rem !== null
+                ? '<div class="projector-big-num" style="margin:6px 0;color:' + (rem <= 60 ? 'var(--red-risk)' : 'var(--green-dark)') + ';" data-timer-end="' + UI.escapeHtml(ctrl.timerEndAt) + '">' + AppState.formatCountdown(rem) + '</div>'
+                : '<div class="projector-big-num" style="margin:6px 0;color:var(--green-dark);font-size:2.4rem;">Tanpa Batas</div>') +
+              '<div class="btn-row" style="justify-content:center;margin-top:8px;">' +
+                '<button type="button" class="btn btn-secondary btn-sm" onclick="FacilitatorView.extendTimerFiveMinutes()">+5 Menit</button>' +
+                (ctrl.timerEndAt ? '<button type="button" class="btn btn-secondary btn-sm" onclick="FacilitatorView.updateActiveExerciseAction({clearTimer:true},\'Timer dihentikan\')">Matikan Timer</button>' : '') +
+              '</div>' +
+            '</div>' +
+            '<div style="padding:14px;background:var(--bg-white);border-radius:12px;border:1px solid var(--border-color);">' +
+              '<div style="font-size:0.9rem;color:var(--text-secondary);font-weight:700;letter-spacing:0.04em;">PROGRES PENGISIAN LIVE</div>' +
+              '<div class="projector-big-num" style="margin:6px 0;">' + count + (denom > 0 ? ' / ' + denom : '') + '</div>' +
+              '<div style="font-size:0.98rem;color:var(--text-secondary);">' + unitLabel + ' telah mengirimkan jawaban</div>' +
+            '</div>' +
+          '</div>' +
+          '<p style="margin:16px 0 0;color:var(--text-secondary);font-size:0.96rem;">Form pengisian sedang tampil di perangkat peserta. Klik <strong>Tutup Pengisian &amp; Tampilkan Hasil</strong> apabila waktu selesai.</p>' +
+        '</div>';
+      } else {
+        // Belum dibuka atau hasil disembunyikan
+        contentArea = '<div class="card" style="text-align:center;padding:34px 20px;">' +
+          '<div style="font-size:0.95rem;color:var(--text-secondary);font-weight:600;">SIAP DIBUKA UNTUK PESERTA</div>' +
+          '<div class="projector-big-num" style="margin:6px 0;">' + count + (denom > 0 ? ' / ' + denom : '') + '</div>' +
+          '<p style="font-size:1.05rem;color:var(--text-secondary);margin-bottom:0;">' + unitLabel + ' telah mengirimkan jawaban. Klik <strong>Buka Pengisian Peserta</strong> untuk memunculkan form di layar peserta beserta timer otomatis.</p>' +
+        '</div>';
+      }
+
+      // Pembahasan otomatis tampil menyatu saat Hasil Agregat ditampilkan (tidak perlu tombol terpisah)
+      var discussionArea = '';
+      if (aggVis && cur.facilitatorDiscussion && cur.facilitatorDiscussion.length) {
+        discussionArea = '<div class="card" style="background:#EDF3F9;border-color:#C2D6EA;margin-top:14px;">' +
+          '<h3>Pokok Pembahasan</h3><ul style="font-size:1.05rem;">' +
+          cur.facilitatorDiscussion.map(function(pt) { return '<li style="margin-bottom:6px;">' + UI.escapeHtml(pt) + '</li>'; }).join('') +
+        '</ul></div>';
+      }
+
+      var primaryActionHtml = isOpen
+        ? '<button type="button" class="btn btn-primary btn-sm" onclick="FacilitatorView.closeExerciseAndShowResults()">■ Tutup Pengisian &amp; Tampilkan Hasil</button>' +
+          '<button type="button" class="btn btn-secondary btn-sm" onclick="FacilitatorView.toggleResultsAndDiscussion(' + (!aggVis) + ')">' + (aggVis ? 'Sembunyikan Hasil' : 'Tampilkan Hasil Agregat') + '</button>'
+        : '<select id="deck-timer-select" aria-label="Durasi timer" style="width:auto;min-height:36px;padding:4px 10px;font-size:0.86rem;">' +
+            [5, 10, 15, 20, 25, 0].map(function(m) {
+              return '<option value="' + m + '"' + (m === defMin ? ' selected' : '') + '>' + (m === 0 ? 'Tanpa timer' : 'Timer ' + m + ' mnt') + '</option>';
+            }).join('') +
+          '</select>' +
+          '<button type="button" class="btn btn-primary btn-sm" onclick="FacilitatorView.openExerciseWithAutoTimer()">▶ ' + (ctrl.accessStatus === 'closed' ? 'Buka Ulang Pengisian' : 'Buka Pengisian Peserta') + '</button>' +
+          '<button type="button" class="btn btn-secondary btn-sm" onclick="FacilitatorView.toggleResultsAndDiscussion(' + (!aggVis) + ')">' + (aggVis ? 'Sembunyikan Hasil' : 'Tampilkan Hasil Agregat') + '</button>';
+
+      stage.innerHTML = '<div class="slide-canvas">' +
+        '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:10px;">' +
+          '<div>' +
+            '<span class="badge ' + (cur.responseScope === 'group' ? 'badge-blue' : 'badge-green') + '">SESI ' + cur.sessionOrder + ' · LATIHAN ' + (cur.responseScope === 'group' ? 'KELOMPOK' : 'INDIVIDU') + '</span> ' +
+            UI.statusBadge(ctrl.accessStatus) +
+          '</div>' +
+          '<span class="badge badge-gray" style="font-size:0.9rem;">' + count + (denom > 0 ? ' / ' + denom : '') + ' ' + unitLabel + ' terkirim</span>' +
+        '</div>' +
+        '<h1 class="slide-h2">' + UI.escapeHtml(cur.title) + '</h1>' +
+        '<p class="slide-lead" style="font-size:1.08rem;margin-bottom:14px;">' + UI.escapeHtml(cur.instructions) + '</p>' +
+
+        '<div class="deck-action-bar">' +
+          '<div class="btn-row">' + primaryActionHtml + '</div>' +
+          specialBtns +
+        '</div>' +
+
+        contentArea + discussionArea +
+      '</div>';
+    }
+  },
+
+  // =========================================================================
+  // PANEL INTERNAL & REKAP (LACI TERPISAH AGAR PROYEKTOR TETAP BERSIH)
+  // =========================================================================
+
+  openInternalPanel: function(tabId) {
+    this._panelOpen = true;
+    this._panelTab = tabId || 'reports';
+    this.renderInternalPanel();
+    if (this._panelTab === 'groups') this.loadGroups();
+    if (this._panelTab === 'ideas') this.loadIdeas();
+    if (this._panelTab === 'reports') this.loadReport();
+  },
+
+  closeInternalPanel: function() {
+    this._panelOpen = false;
+    var slot = document.getElementById('internal-panel-slot');
+    if (slot) slot.innerHTML = '';
+    this.renderSlideStageOnly();
+  },
+
+  switchPanelTab: function(tabId) {
+    this._panelTab = tabId;
+    this.renderInternalPanel();
+    if (tabId === 'groups') this.loadGroups();
+    if (tabId === 'ideas') this.loadIdeas();
+    if (tabId === 'reports') this.loadReport();
+  },
+
+  renderInternalPanel: function() {
+    var slot = document.getElementById('internal-panel-slot');
+    if (!slot || !this._panelOpen) return;
+    var tabs = [
+      { id: 'reports', label: 'Rekap & Laporan' },
+      { id: 'groups', label: 'Peserta & Kelompok' },
+      { id: 'ideas', label: 'Moderasi Gagasan' },
+      { id: 'batches', label: 'Angkatan & Kode' },
+      { id: 'settings', label: 'Pengaturan' }
+    ];
+
+    var body = '';
+    if (this._panelTab === 'reports') body = this._renderReportsPanel();
+    else if (this._panelTab === 'groups') body = this._renderGroups();
+    else if (this._panelTab === 'ideas') body = this._renderIdeasModeration();
+    else if (this._panelTab === 'batches') body = this._renderBatchesPanel();
+    else if (this._panelTab === 'settings') body = this._renderSettingsPanel();
+
+    slot.innerHTML = '<div class="internal-overlay" role="dialog" aria-modal="true" aria-label="Panel Internal Fasilitator">' +
+      '<div class="internal-sheet">' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid var(--border-color);">' +
+          '<div><h2 style="margin:0;">Panel Internal Fasilitator &amp; Rekap Akhir</h2><small style="color:var(--text-secondary);">Buka saat persiapan, jeda, atau di akhir pelatihan untuk rekap &amp; ekspor data.</small></div>' +
+          '<button type="button" class="btn btn-primary btn-sm" onclick="FacilitatorView.closeInternalPanel()">← Kembali ke Layar Presentasi</button>' +
+        '</div>' +
+        '<div class="tabs">' +
+          tabs.map(function(t) {
+            return '<button type="button" class="tab-btn' + (FacilitatorView._panelTab === t.id ? ' active' : '') + '" onclick="FacilitatorView.switchPanelTab(\'' + t.id + '\')">' + UI.escapeHtml(t.label) + '</button>';
+          }).join('') +
+        '</div>' +
+        '<div>' + body + '</div>' +
+      '</div>' +
+    '</div>';
+  },
+
+  _renderBatchesPanel: function() {
+    var b = this._activeBatch;
+    return '<div class="card">' +
+      '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px;">' +
+        '<h3>Kelola Angkatan Pelatihan</h3>' +
+        '<div class="btn-row">' +
+          '<button type="button" class="btn btn-primary btn-sm" onclick="FacilitatorView.openCreateBatchModal()">+ Angkatan Baru</button>' +
+          '<button type="button" class="btn btn-secondary btn-sm" onclick="FacilitatorView.createDemoBatch()">+ Buat Angkatan DEMO</button>' +
+        '</div>' +
+      '</div>' +
+      '<div class="field"><label for="panel-batch-sel">Angkatan Aktif</label>' +
+        '<select id="panel-batch-sel" onchange="FacilitatorView.selectBatch(this.value)">' +
+          (AppState.batches || []).map(function(item) {
+            return '<option value="' + UI.escapeHtml(item.batchId) + '"' + (item.batchId === AppState.selectedBatchId ? ' selected' : '') + '>' +
+              (item.mode === 'demo' ? '[DEMO] ' : '') + UI.escapeHtml(item.batchName + ' (' + item.batchCode + ') — ' + item.status) +
+            '</option>';
+          }).join('') +
+        '</select></div>' +
+      (b ? '<div class="callout info"><div class="callout-title">Kode Akses Angkatan Aktif (' + UI.escapeHtml(b.batchName) + ')</div>' +
+        '<p style="margin:0;">Peserta: <strong>' + UI.escapeHtml(b.batchCode) + '</strong> · Fasilitator: <strong>' + UI.escapeHtml(b.batchCode + '_fasilitator') + '</strong></p></div>' +
+        '<div class="btn-row">' +
+          '<button type="button" class="btn btn-secondary btn-sm" onclick="FacilitatorView.promptResetBatch(\'' + UI.escapeHtml(b.batchCode) + '\')">Reset Data Uji Coba Batch Ini</button>' +
+          '<button type="button" class="btn btn-secondary btn-sm" onclick="FacilitatorView.archiveActiveBatch()">Arsipkan Angkatan Ini</button>' +
+          '<button type="button" class="btn btn-danger btn-sm" onclick="FacilitatorView.promptPurgeBatch(\'' + UI.escapeHtml(b.batchCode) + '\')">Hapus Data Angkatan (Retensi)</button>' +
+        '</div>' : '') +
+    '</div>';
+  },
+
+  selectBatch: function(batchId) {
+    AppState.selectedBatchId = batchId;
+    AppState.saveRoleSession('facilitator', {
+      token: AppState.facilitatorToken,
+      actorId: AppState.facilitatorActor,
+      selectedBatchId: batchId
+    });
+    AppState.facilitatorGroupsData = null;
+    AppState.facilitatorIdeaData = null;
+    AppState.facilitatorReport = null;
+    this._panelOpen = false;
+    this.loadDeckBootstrap();
+  },
+
+  // KELOMPOK & PENCATAT
+  loadGroups: function() {
+    ApiClient.call('getParticipantsAndGroups', [AppState.facilitatorToken, AppState.selectedBatchId]).then(function(res) {
+      if (res.ok) {
+        AppState.facilitatorGroupsData = res.data;
+        FacilitatorView.renderInternalPanel();
+      }
+    });
+  },
+
+  _renderGroups: function() {
+    var data = AppState.facilitatorGroupsData;
+    if (!data) return UI.loadingCard('Memuat daftar peserta dan kelompok...');
+
+    var html = '<div class="card">' +
+      '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;">' +
+        '<div><h3>Peserta &amp; Kelompok Diskusi</h3><p style="color:var(--text-secondary);margin:0;">Tunjuk 1 pencatat per kelompok untuk mengirim jawaban resmi kelompok (Sesi 2, 3, dan 5).</p></div>' +
+        '<div class="btn-row">' +
+          '<input id="new-group-name" type="text" placeholder="Nama kelompok baru (mis. Kelompok 1)" style="width:240px;">' +
+          '<button type="button" class="btn btn-primary btn-sm" onclick="FacilitatorView.handleCreateGroup()">+ Buat Kelompok</button>' +
+        '</div>' +
+      '</div>';
+
+    if (data.groups.length === 0) {
+      html += UI.emptyState('Belum ada kelompok', 'Buat kelompok baru di atas sebelum memasuki latihan kelompok.');
+    } else {
+      html += '<div class="grid-2">';
+      data.groups.forEach(function(g) {
+        html += '<div class="card-muted">' +
+          '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">' +
+            '<h4>' + UI.escapeHtml(g.groupName) + ' (' + g.memberCount + ' anggota)</h4>' +
+            '<button type="button" class="btn btn-secondary btn-sm" onclick="FacilitatorView.promptRenameGroup(\'' + g.groupId + '\',\'' + UI.escapeHtml(g.groupName) + '\')">Ubah Nama</button>' +
+          '</div>' +
+          (g.members.length === 0 ? '<p style="font-size:0.86rem;color:var(--text-secondary);">Belum ada anggota.</p>' :
+            '<ul>' + g.members.map(function(m) {
+              return '<li style="margin-bottom:6px;">' + UI.escapeHtml(m.displayName) + ' (' + UI.escapeHtml(m.participantCode) + ') ' +
+                (m.isRecorder
+                  ? '<span class="badge badge-green">Pencatat</span>'
+                  : '<button type="button" class="btn btn-secondary btn-sm" style="min-height:28px;padding:2px 8px;font-size:0.78rem;" onclick="FacilitatorView.setRecorder(\'' + g.groupId + '\',\'' + m.participantId + '\')">Jadikan Pencatat</button>') +
+              '</li>';
+            }).join('') + '</ul>') +
+        '</div>';
+      });
+      html += '</div>';
+    }
+    html += '</div>';
+
+    html += '<div class="card"><h3>Daftar Peserta (' + data.participants.length + ')</h3>';
+    if (data.participants.length === 0) {
+      html += UI.emptyState('Belum ada peserta bergabung', 'Bagikan kode ' + (this._activeBatch ? this._activeBatch.batchCode : '') + ' kepada peserta.');
+    } else {
+      html += '<div class="table-wrap"><table class="data-table"><thead><tr><th>Kode Peserta</th><th>Nama</th><th>Kelompok</th><th>Peran</th></tr></thead><tbody>' +
+        data.participants.map(function(p) {
+          return '<tr><td><strong>' + UI.escapeHtml(p.participantCode) + '</strong></td>' +
+            '<td>' + UI.escapeHtml(p.displayName || '-') + '</td>' +
+            '<td><select style="min-height:36px;" onchange="FacilitatorView.assignGroup(\'' + p.participantId + '\',this.value)">' +
+              '<option value="">— Tanpa Kelompok —</option>' +
+              data.groups.map(function(g) { return '<option value="' + g.groupId + '"' + (p.groupId === g.groupId ? ' selected' : '') + '>' + UI.escapeHtml(g.groupName) + '</option>'; }).join('') +
+            '</select></td>' +
+            '<td>' + (p.isRecorder ? '<span class="badge badge-green">Pencatat</span>' : 'Peserta') + '</td></tr>';
+        }).join('') +
+      '</tbody></table></div>';
+    }
+    html += '</div>';
+    return html;
+  },
+
+  handleCreateGroup: function() {
+    var el = document.getElementById('new-group-name');
+    var name = el ? el.value.trim() : '';
+    if (!name) { UI.toast('Masukkan nama kelompok.', 'warning'); return; }
+    ApiClient.call('createGroup', [AppState.facilitatorToken, AppState.selectedBatchId, name]).then(function(res) {
+      if (!res.ok) { UI.toast(res.message, 'error'); return; }
+      UI.toast('Kelompok dibuat.', '');
+      FacilitatorView.loadGroups();
+    });
+  },
+
+  promptRenameGroup: function(groupId, oldName) {
+    UI.openModal('Ubah Nama Kelompok',
+      '<div class="field"><label for="rename-grp-in">Nama Baru</label><input id="rename-grp-in" type="text" value="' + UI.escapeHtml(oldName) + '"></div>',
+      '<button type="button" class="btn btn-secondary" onclick="UI.closeModal()">Batal</button>' +
+      '<button type="button" class="btn btn-primary" onclick="FacilitatorView.confirmRenameGroup(\'' + groupId + '\')">Simpan</button>'
+    );
+  },
+
+  confirmRenameGroup: function(groupId) {
+    var val = (document.getElementById('rename-grp-in') || {}).value || '';
+    UI.closeModal();
+    ApiClient.call('renameGroup', [AppState.facilitatorToken, AppState.selectedBatchId, groupId, val]).then(function(res) {
+      if (res.ok) { UI.toast('Nama kelompok diperbarui.', ''); FacilitatorView.loadGroups(); }
+      else UI.toast(res.message, 'error');
+    });
+  },
+
+  assignGroup: function(participantId, groupId) {
+    ApiClient.call('assignParticipantToGroup', [AppState.facilitatorToken, AppState.selectedBatchId, participantId, groupId]).then(function(res) {
+      if (res.ok) { UI.toast('Penempatan diperbarui.', ''); FacilitatorView.loadGroups(); }
+      else UI.toast(res.message, 'error');
+    });
+  },
+
+  setRecorder: function(groupId, participantId) {
+    ApiClient.call('setGroupRecorder', [AppState.facilitatorToken, AppState.selectedBatchId, groupId, participantId]).then(function(res) {
+      if (res.ok) { UI.toast('Pencatat kelompok ditunjuk.', ''); FacilitatorView.loadGroups(); }
+      else UI.toast(res.message, 'error');
+    });
+  },
+
+  // MODERASI GAGASAN
+  loadIdeas: function() {
+    ApiClient.call('getIdeaResults', [AppState.facilitatorToken, AppState.selectedBatchId]).then(function(res) {
+      if (res.ok) {
+        AppState.facilitatorIdeaData = res.data;
+        FacilitatorView.renderInternalPanel();
+      }
+    });
+  },
+
+  _renderIdeasModeration: function() {
+    var data = AppState.facilitatorIdeaData;
+    if (!data) return UI.loadingCard('Memuat dinding gagasan...');
+
+    var html = '<div class="card">' +
+      '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px;">' +
+        '<div><h3>Moderasi Dinding Gagasan (Sesi 5)</h3><p style="color:var(--text-secondary);margin:0;">Setujui gagasan agar tampil anonim pada slide presentasi &amp; peserta.</p></div>' +
+        '<button type="button" class="btn btn-secondary btn-sm" onclick="FacilitatorView.loadIdeas()">Segarkan</button>' +
+      '</div>';
+
+    html += '<h4>Menunggu Moderasi (' + (data.pendingIdeas || []).length + ')</h4>';
+    if (!data.pendingIdeas || !data.pendingIdeas.length) {
+      html += '<p style="color:var(--text-secondary);">Tidak ada gagasan pending.</p>';
+    } else {
+      data.pendingIdeas.forEach(function(idea) {
+        html += '<div class="slider-row" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">' +
+          '<div style="flex:1;"><span class="badge badge-yellow">' + UI.escapeHtml(idea.category) + '</span><p style="margin:6px 0 0;">' + UI.escapeHtml(idea.ideaText) + '</p></div>' +
+          '<div class="btn-row">' +
+            '<button type="button" class="btn btn-primary btn-sm" onclick="FacilitatorView.moderateIdea(\'' + idea.ideaId + '\',\'approved\')">Setujui</button>' +
+            '<button type="button" class="btn btn-danger btn-sm" onclick="FacilitatorView.moderateIdea(\'' + idea.ideaId + '\',\'rejected\')">Tolak</button>' +
+          '</div>' +
+        '</div>';
+      });
+    }
+
+    html += '<h4 style="margin-top:18px;">Gagasan Disetujui (' + (data.approvedIdeas || []).length + ')</h4>';
+    if (data.approvedIdeas && data.approvedIdeas.length >= 2) {
+      html += '<div class="card-muted"><strong>Gabungkan Gagasan Serupa:</strong><div class="grid-3" style="margin-top:8px;">' +
+        '<select id="merge-src">' + data.approvedIdeas.map(function(i) { return '<option value="' + i.ideaId + '">Sumber: ' + UI.escapeHtml(i.ideaText.slice(0, 50)) + '</option>'; }).join('') + '</select>' +
+        '<select id="merge-tgt">' + data.approvedIdeas.map(function(i) { return '<option value="' + i.ideaId + '">Induk: ' + UI.escapeHtml(i.ideaText.slice(0, 50)) + '</option>'; }).join('') + '</select>' +
+        '<button type="button" class="btn btn-secondary btn-sm" onclick="FacilitatorView.handleMergeIdeas()">Gabungkan</button>' +
+      '</div></div>';
+    }
+    (data.approvedIdeas || []).forEach(function(idea, idx) {
+      html += '<div class="slider-row" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">' +
+        '<div style="flex:1;"><strong>#' + (idx + 1) + '</strong> <span class="badge badge-blue">' + UI.escapeHtml(idea.category) + '</span><p style="margin:4px 0 0;">' + UI.escapeHtml(idea.ideaText) + '</p></div>' +
+        '<div class="btn-row"><strong>' + idea.voteCount + ' suara</strong>' +
+          '<button type="button" class="btn btn-secondary btn-sm" onclick="FacilitatorView.moderateIdea(\'' + idea.ideaId + '\',\'rejected\')">Sembunyikan</button>' +
+        '</div>' +
+      '</div>';
+    });
+    html += '</div>';
+    return html;
+  },
+
+  moderateIdea: function(ideaId, status) {
+    ApiClient.call('moderateIdea', [AppState.facilitatorToken, AppState.selectedBatchId, ideaId, status]).then(function(res) {
+      if (res.ok) { UI.toast('Moderasi diperbarui.', ''); FacilitatorView.loadIdeas(); }
+      else UI.toast(res.message, 'error');
+    });
+  },
+
+  handleMergeIdeas: function() {
+    var src = (document.getElementById('merge-src') || {}).value;
+    var tgt = (document.getElementById('merge-tgt') || {}).value;
+    if (!src || !tgt || src === tgt) { UI.toast('Pilih dua gagasan berbeda.', 'warning'); return; }
+    ApiClient.call('mergeIdeas', [AppState.facilitatorToken, AppState.selectedBatchId, src, tgt, '']).then(function(res) {
+      if (res.ok) { UI.toast('Gagasan digabungkan.', ''); FacilitatorView.loadIdeas(); }
+      else UI.toast(res.message, 'error');
+    });
+  },
+
+  // REKAP & LAPORAN AKHIR ORGANISASI
+  loadReport: function() {
+    AppState.facilitatorReport = null;
+    this.renderInternalPanel();
+    ApiClient.call('generateTrainingReport', [AppState.facilitatorToken, AppState.selectedBatchId]).then(function(res) {
+      if (res.ok) {
+        AppState.facilitatorReport = res.data;
+        FacilitatorView.renderInternalPanel();
+      }
+    });
+  },
+
+  _renderReportsPanel: function() {
+    var r = AppState.facilitatorReport;
+    if (!r) return UI.loadingCard('Menyusun rekap & laporan organisasi...');
+
+    var html = '<div class="card">' +
+      '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:14px;">' +
+        '<div>' +
+          '<span class="badge badge-green">Laporan Pembelajaran Organisasi</span> ' + UI.statusBadge(r.batch.mode) +
+          '<h3 style="margin-top:6px;">' + UI.escapeHtml(r.batch.batchName) + '</h3>' +
+          '<p style="color:var(--text-secondary);margin:0;">Tanggal: ' + UI.escapeHtml(r.batch.trainingDateFormatted) + ' · Dibuat: ' + UI.escapeHtml(r.generatedAtFormatted) + '</p>' +
+        '</div>' +
+        '<div class="btn-row no-print">' +
+          '<button type="button" class="btn btn-primary btn-sm" onclick="window.print()">Cetak / Simpan PDF</button>' +
+          '<button type="button" class="btn btn-secondary btn-sm" onclick="FacilitatorView.downloadCsv(\'summary\')">CSV Agregat</button>' +
+          '<button type="button" class="btn btn-secondary btn-sm" onclick="FacilitatorView.downloadCsv(\'groups\')">CSV Kelompok</button>' +
+          '<button type="button" class="btn btn-secondary btn-sm" onclick="FacilitatorView.downloadCsv(\'ideas\')">CSV Gagasan</button>' +
+        '</div>' +
+      '</div>' +
+      '<div class="grid-4" style="margin-bottom:14px;">' +
+        '<div class="kpi-box"><div class="kpi-label">Total Peserta</div><div class="kpi-value">' + r.participation.totalParticipants + '</div></div>' +
+        '<div class="kpi-box"><div class="kpi-label">Partisipasi Aktif</div><div class="kpi-value">' + r.participation.participationRate + '%</div></div>' +
+        '<div class="kpi-box"><div class="kpi-label">Kelompok</div><div class="kpi-value">' + r.participation.groupCount + '</div></div>' +
+        '<div class="kpi-box"><div class="kpi-label">Respons Valid</div><div class="kpi-value">' + r.participation.totalSubmittedResponses + '</div></div>' +
+      '</div>' +
+      (r.executiveFindings.length ? '<div class="callout"><div class="callout-title">Temuan Utama Deterministik</div><ul>' + r.executiveFindings.map(function(f) { return '<li>' + UI.escapeHtml(f) + '</li>'; }).join('') + '</ul></div>' : '') +
+      '<p style="font-size:0.84rem;color:var(--text-secondary);"><strong>Metodologi:</strong> ' + UI.escapeHtml(r.methodologyNote) + '</p>' +
+    '</div>';
+
+    var agg = r.aggregates;
+    if (agg.timeAllocation && !agg.timeAllocation.empty) html += '<div class="card"><h3>Pola Penggunaan Waktu PM</h3>' + AnalysisView.renderAggregate(agg.timeAllocation) + '</div>';
+    if (agg.capacity && !agg.capacity.empty) html += '<div class="card"><h3>Peta Kapasitas Gabungan</h3>' + AnalysisView.renderAggregate(agg.capacity) + '</div>';
+    if (agg.readiness && !agg.readiness.empty) html += '<div class="card"><h3>Kesenjangan Instrumen Proyek</h3>' + AnalysisView.renderAggregate(agg.readiness) + '</div>';
+    if (agg.healthSimulator && !agg.healthSimulator.empty) html += '<div class="card"><h3>Perbandingan Penilaian Kesehatan Proyek</h3>' + AnalysisView.renderAggregate(agg.healthSimulator) + '</div>';
+    if (agg.roleMatrix && !agg.roleMatrix.empty) html += '<div class="card"><h3>Peta Kesenjangan Kewenangan Organisasi</h3>' + AnalysisView.renderAggregate(agg.roleMatrix) + '</div>';
+    if (agg.ideas && agg.ideas.topFiveIdeas && agg.ideas.topFiveIdeas.length) {
+      html += '<div class="card"><h3>5 Prioritas Gagasan Perbaikan Organisasi</h3><ol>' +
+        agg.ideas.topFiveIdeas.map(function(i) { return '<li><strong>[' + UI.escapeHtml(i.category) + ']</strong> ' + UI.escapeHtml(i.ideaText) + ' — <strong>' + i.voteCount + ' suara</strong></li>'; }).join('') +
+      '</ol></div>';
+    }
+    if (agg.evaluation && !agg.evaluation.empty) html += '<div class="card"><h3>Evaluasi Pelatihan</h3>' + AnalysisView.renderAggregate(agg.evaluation) + '</div>';
+    return html;
+  },
+
+  downloadCsv: function(type) {
+    ApiClient.call('exportTrainingData', [AppState.facilitatorToken, AppState.selectedBatchId, type]).then(function(res) {
+      if (!res.ok) { UI.toast(res.message, 'error'); return; }
+      UI.downloadTextFile(res.data.filename, res.data.content, res.data.mimeType);
+      UI.toast('Berkas CSV diunduh.', '');
+    });
+  },
+
+  // PENGATURAN
+  _renderSettingsPanel: function() {
+    var st = this._settings || {};
+    var rt = st.riskThresholds || { lowMax: 4, mediumMax: 14 };
+    return '<div class="card">' +
+      '<h3>Pengaturan Sistem</h3>' +
+      '<div class="grid-3">' +
+        '<div class="field"><label for="set-min-agg">Minimal Respons Agregat</label><input id="set-min-agg" type="number" min="1" max="20" value="' + (st.minAggregateResponses || 1) + '"></div>' +
+        '<div class="field"><label for="set-risk-low">Maks Skor Risiko Rendah</label><input id="set-risk-low" type="number" min="1" max="10" value="' + rt.lowMax + '"></div>' +
+        '<div class="field"><label for="set-risk-med">Maks Skor Risiko Sedang</label><input id="set-risk-med" type="number" min="5" max="24" value="' + rt.mediumMax + '"></div>' +
+      '</div>' +
+      '<div class="field"><label for="set-org-parties">Daftar Pihak Organisasi (Sesi 5 — satu per baris)</label>' +
+        '<textarea id="set-org-parties" style="min-height:110px;">' + UI.escapeHtml((st.orgParties || []).join('\n')) + '</textarea></div>' +
+      '<div class="btn-row">' +
+        '<button type="button" class="btn btn-primary btn-sm" onclick="FacilitatorView.saveSettings()">Simpan Pengaturan</button>' +
+        '<button type="button" class="btn btn-secondary btn-sm" onclick="FacilitatorView.logout()">Keluar Sesi Fasilitator</button>' +
+      '</div>' +
+    '</div>';
+  },
+
+  saveSettings: function() {
+    var minAgg = Number((document.getElementById('set-min-agg') || {}).value || 1);
+    var lowMax = Number((document.getElementById('set-risk-low') || {}).value || 4);
+    var medMax = Number((document.getElementById('set-risk-med') || {}).value || 14);
+    var partiesRaw = (document.getElementById('set-org-parties') || {}).value || '';
+    var parties = partiesRaw.split('\n').map(function(x) { return x.trim(); }).filter(Boolean);
+
+    ApiClient.call('updateFacilitatorSettings', [AppState.facilitatorToken, {
+      minAggregateResponses: minAgg,
+      riskThresholds: { lowMax: lowMax, mediumMax: medMax },
+      orgParties: parties
+    }]).then(function(res) {
+      if (res.ok) {
+        FacilitatorView._settings = res.data;
+        UI.toast('Pengaturan disimpan.', '');
+      } else {
+        UI.toast(res.message, 'error');
+      }
+    });
+  },
+
+  openCreateBatchModal: function() {
+    UI.openModal('Buat Angkatan Pelatihan Baru (Produksi)',
+      '<div class="field"><label for="cb-name">Nama Angkatan *</label><input id="cb-name" type="text" placeholder="Contoh: Pelatihan PM Penabulu — Batch 2"></div>' +
+      '<div class="field"><label for="cb-code">Kode Peserta (otomatis buat _fasilitator)</label><input id="cb-code" type="text" placeholder="Contoh: batch_2"></div>' +
+      '<div class="field"><label for="cb-date">Tanggal Pelatihan</label><input id="cb-date" type="date" value="' + new Date().toISOString().slice(0, 10) + '"></div>',
+      '<button type="button" class="btn btn-secondary" onclick="UI.closeModal()">Batal</button>' +
+      '<button type="button" class="btn btn-primary" onclick="FacilitatorView.confirmCreateBatch()">Buat Angkatan</button>'
+    );
+  },
+
+  confirmCreateBatch: function() {
+    var name = (document.getElementById('cb-name') || {}).value || '';
+    var code = (document.getElementById('cb-code') || {}).value || '';
+    var dt = (document.getElementById('cb-date') || {}).value || '';
+    UI.closeModal();
+    ApiClient.call('createTrainingBatch', [AppState.facilitatorToken, {
+      batchName: name, batchCode: code, trainingDate: dt, mode: 'production', status: 'active'
+    }]).then(function(res) {
+      if (!res.ok) { UI.toast(res.message, 'error'); return; }
+      UI.toast('Angkatan baru dibuat: ' + res.data.batchCode, '');
+      AppState.selectedBatchId = res.data.batchId;
+      FacilitatorView._panelOpen = false;
+      FacilitatorView.loadDeckBootstrap();
+    });
+  },
+
+  createDemoBatch: function() {
+    UI.confirmDialog('Buat Angkatan DEMO Terpisah?', 'Sistem akan membuat angkatan DEMO terpisah dengan data fiktif untuk uji coba slide interaktif.', function() {
+      ApiClient.call('createDemoBatch', [AppState.facilitatorToken]).then(function(res) {
+        if (!res.ok) { UI.toast(res.message, 'error'); return; }
+        UI.toast('Angkatan DEMO dibuat (' + res.data.batchCode + ').', '');
+        AppState.selectedBatchId = res.data.batchId;
+        FacilitatorView._panelOpen = false;
+        FacilitatorView.loadDeckBootstrap();
+      });
+    }, 'Buat Angkatan DEMO');
+  },
+
+  archiveActiveBatch: function() {
+    UI.confirmDialog('Arsipkan Angkatan Ini?', 'Angkatan tidak akan menerima jawaban baru, tetapi laporan tetap tersimpan.', function() {
+      ApiClient.call('archiveTrainingBatch', [AppState.facilitatorToken, AppState.selectedBatchId]).then(function(res) {
+        if (res.ok) { UI.toast('Angkatan diarsipkan.', ''); FacilitatorView.loadDeckBootstrap(); }
+        else UI.toast(res.message, 'error');
+      });
+    }, 'Arsipkan');
+  },
+
+  promptResetBatch: function(batchCode) {
+    UI.openModal('Reset Bersih Data Uji Coba Angkatan',
+      '<div class="callout warning"><strong>Konfirmasi Reset:</strong> Menghapus seluruh peserta uji coba, kelompok, jawaban, gagasan, dan komitmen pada <strong>' + UI.escapeHtml(batchCode) + '</strong>, lalu mengunci ulang semua latihan ke kondisi awal (0 peserta). Kode <strong>' + UI.escapeHtml(batchCode) + '</strong> tetap aktif untuk digunakan ulang.</div>' +
+      '<div class="field"><label for="reset-confirm-code">Ketik kode angkatan (' + UI.escapeHtml(batchCode) + ') untuk mengonfirmasi:</label><input id="reset-confirm-code" type="text" placeholder="' + UI.escapeHtml(batchCode) + '"></div>',
+      '<button type="button" class="btn btn-secondary" onclick="UI.closeModal()">Batal</button>' +
+      '<button type="button" class="btn btn-danger" onclick="FacilitatorView.confirmResetBatch()">Reset Bersih Sekarang</button>'
+    );
+  },
+
+  confirmResetBatch: function() {
+    var code = (document.getElementById('reset-confirm-code') || {}).value || '';
+    UI.closeModal();
+    ApiClient.call('resetTrainingBatch', [AppState.facilitatorToken, AppState.selectedBatchId, code]).then(function(res) {
+      if (!res.ok) { UI.toast(res.message || 'Reset gagal.', 'error'); return; }
+      UI.toast('Angkatan berhasil direset bersih (0 peserta, semua latihan terkunci).', '');
+      FacilitatorView._currentSlideId = 'welcome';
+      FacilitatorView._panelOpen = false;
+      AppState.facilitatorGroupsData = null;
+      AppState.facilitatorIdeaData = null;
+      AppState.facilitatorReport = null;
+      FacilitatorView.loadDeckBootstrap();
+    });
+  },
+
+  promptPurgeBatch: function(batchCode) {
+    UI.openModal('Hapus Data Angkatan (Retensi)',
+      '<div class="callout danger">Menghapus permanen seluruh data angkatan <strong>' + UI.escapeHtml(batchCode) + '</strong>.</div>' +
+      '<div class="field"><label for="purge-confirm-code">Ketik kode angkatan (' + UI.escapeHtml(batchCode) + ') untuk konfirmasi:</label><input id="purge-confirm-code" type="text"></div>',
+      '<button type="button" class="btn btn-secondary" onclick="UI.closeModal()">Batal</button>' +
+      '<button type="button" class="btn btn-danger" onclick="FacilitatorView.confirmPurgeBatch()">Hapus Permanen</button>'
+    );
+  },
+
+  confirmPurgeBatch: function() {
+    var code = (document.getElementById('purge-confirm-code') || {}).value || '';
+    UI.closeModal();
+    ApiClient.call('purgeTrainingBatch', [AppState.facilitatorToken, AppState.selectedBatchId, code]).then(function(res) {
+      if (res.ok) { UI.toast('Data angkatan dihapus.', ''); AppState.selectedBatchId = null; FacilitatorView._panelOpen = false; FacilitatorView.loadDeckBootstrap(); }
+      else UI.toast(res.message, 'error');
+    });
+  },
+
+  logout: function() {
+    var tk = AppState.facilitatorToken;
+    AppState.stopPolling();
+    AppState.facilitatorToken = null;
+    AppState.saveRoleSession('facilitator', null);
+    this._panelOpen = false;
+    if (tk) ApiClient.call('logoutSession', [tk], { silent: true });
+    this.renderLogin();
+  }
+};
+</script>

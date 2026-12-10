@@ -1,0 +1,39 @@
+<script>
+/**
+ * App.html — Orkestrator utama antarmuka RUANG PM.
+ */
+window.App = {
+  init: function() {
+    AppState.initFromStorage();
+    AppState.startCountdownTicker();
+
+    ApiClient.call('getAppPublicInfo', [], { silent: true }).then(function(res) {
+      if (res && res.ok) {
+        AppState.publicInfo = res.data;
+        AppState.syncServerClock(res.data.serverNow);
+      }
+      App.routeToView(AppState.view);
+    });
+  },
+
+  switchView: function(viewName) {
+    AppState.stopPolling();
+    AppState.view = viewName;
+    this.routeToView(viewName);
+  },
+
+  routeToView: function(viewName) {
+    if (viewName === 'facilitator') {
+      FacilitatorView.start();
+    } else if (viewName === 'projector') {
+      ProjectorView.start();
+    } else {
+      ParticipantView.start();
+    }
+  }
+};
+
+document.addEventListener('DOMContentLoaded', function() {
+  App.init();
+});
+</script>
