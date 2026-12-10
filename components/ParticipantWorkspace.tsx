@@ -41,8 +41,8 @@ export function ParticipantWorkspace() {
   const [authSubmitting, setAuthSubmitting] = useState(false);
   const [authError, setAuthError] = useState('');
 
-  // Tabs & Subviews
-  const [activeTab, setActiveTab] = useState<'live' | 'catalog' | 'group' | 'report'>('live');
+  // Tabs & Subviews (Fokus kerja individu — 3 tab utama bersih)
+  const [activeTab, setActiveTab] = useState<'live' | 'catalog' | 'report'>('live');
   const [revisitExercise, setRevisitExercise] = useState<any>(null);
   const [revisitResponse, setRevisitResponse] = useState<any>(null);
   const [revisitIdeaWall, setRevisitIdeaWall] = useState<any>(null);
@@ -279,9 +279,9 @@ export function ParticipantWorkspace() {
               {APP_CONFIG.SUBTITLE}
             </p>
             <div className="row" style={{ marginTop: '0.35rem' }}>
-              <span className="badge badge-gray">Durasi 6 jam</span>
-              <span className="badge badge-gray">7 Sesi</span>
-              <span className="badge badge-gray">40% Materi · 60% Praktik & Diskusi</span>
+              <span className="badge badge-gray">6 Jam Efektif · 7 Sesi</span>
+              <span className="badge badge-gray">☕ Coffee Break 10 mnt tiap 2 jam</span>
+              <span className="badge badge-gray">Fokus Latihan Individu</span>
             </div>
           </div>
 
@@ -449,13 +449,6 @@ export function ParticipantWorkspace() {
           </button>
           <button
             type="button"
-            className={`tab-btn ${activeTab === 'group' ? 'active' : ''}`}
-            onClick={() => setActiveTab('group')}
-          >
-            Kelompok Saya
-          </button>
-          <button
-            type="button"
             className={`tab-btn ${activeTab === 'report' ? 'active' : ''}`}
             onClick={() => {
               setActiveTab('report');
@@ -469,37 +462,54 @@ export function ParticipantWorkspace() {
         {/* TAB 1: LATIHAN AKTIF (FOKUS LIVE) */}
         {activeTab === 'live' && (
           <div className="stack-md">
-            {timer && !timer.expired && liveData?.activeExercise?.control?.accessStatus === 'open' && (
-              <div className="callout callout-warning row-between">
-                <strong>Waktu Pengisian Tersisa:</strong>
-                <span style={{ fontSize: '1.35rem', fontWeight: 800, color: 'var(--green-dark)' }}>{timer.text}</span>
-              </div>
-            )}
-
-            {liveData?.activeExercise ? (
-              <ExerciseForm
-                token={session.token}
-                batchId={session.batchId}
-                exercise={liveData.activeExercise}
-                initialResponse={liveData.activeResponse}
-                initialIdeaWall={liveData.activeIdeaWall}
-                groupInfo={liveData.group}
-                onSubmitted={() => fetchLive(session.token)}
-                onToast={showToast}
-              />
-            ) : (
-              <div className="card stack-md" style={{ textAlign: 'center', padding: '3rem 1.5rem' }}>
-                <div style={{ fontSize: '2.2rem' }}>🎯</div>
-                <h2 style={{ margin: 0 }}>Simak Pemaparan Materi di Layar Proyektor</h2>
+            {liveData?.live?.activeSlideId?.startsWith('break_') ? (
+              <div className="card stack-md" style={{ textAlign: 'center', padding: '3rem 1.5rem', background: '#fcf8ec', borderColor: 'var(--yellow-reflection)' }}>
+                <div style={{ fontSize: '2.6rem' }}>☕</div>
+                <h2 style={{ margin: 0 }}>Coffee Break — Istirahat 10 Menit</h2>
+                {timer && !timer.expired && (
+                  <div className="timer-giant" style={{ color: 'var(--green-dark)' }}>
+                    {timer.text}
+                  </div>
+                )}
                 <p className="muted" style={{ maxWidth: 520, margin: '0 auto' }}>
-                  Formulir latihan akan muncul otomatis di halaman ini seketika saat fasilitator membuka pengisian latihan. Anda tidak perlu me-refresh halaman.
+                  Silakan menikmati minuman hangat dan beristirahat sejenak. Latihan berikutnya akan otomatis muncul kembali setelah istirahat selesai.
                 </p>
-                <div className="row" style={{ justifyContent: 'center', marginTop: '0.5rem' }}>
-                  <button type="button" className="btn btn-secondary btn-sm" onClick={() => setActiveTab('catalog')}>
-                    Buka Materi & Latihan Sebelumnya
-                  </button>
-                </div>
               </div>
+            ) : (
+              <>
+                {timer && !timer.expired && liveData?.activeExercise?.control?.accessStatus === 'open' && (
+                  <div className="callout callout-warning row-between">
+                    <strong>Waktu Pengisian Tersisa:</strong>
+                    <span style={{ fontSize: '1.35rem', fontWeight: 800, color: 'var(--green-dark)' }}>{timer.text}</span>
+                  </div>
+                )}
+
+                {liveData?.activeExercise ? (
+                  <ExerciseForm
+                    token={session.token}
+                    batchId={session.batchId}
+                    exercise={liveData.activeExercise}
+                    initialResponse={liveData.activeResponse}
+                    initialIdeaWall={liveData.activeIdeaWall}
+                    groupInfo={null}
+                    onSubmitted={() => fetchLive(session.token)}
+                    onToast={showToast}
+                  />
+                ) : (
+                  <div className="card stack-md" style={{ textAlign: 'center', padding: '3rem 1.5rem' }}>
+                    <div style={{ fontSize: '2.2rem' }}>🎯</div>
+                    <h2 style={{ margin: 0 }}>Simak Pemaparan Materi di Layar Proyektor</h2>
+                    <p className="muted" style={{ maxWidth: 520, margin: '0 auto' }}>
+                      Formulir latihan individu akan muncul otomatis di halaman ini seketika saat fasilitator membuka pengisian latihan. Anda tidak perlu me-refresh halaman.
+                    </p>
+                    <div className="row" style={{ justifyContent: 'center', marginTop: '0.5rem' }}>
+                      <button type="button" className="btn btn-secondary btn-sm" onClick={() => setActiveTab('catalog')}>
+                        Buka Materi & Latihan Sebelumnya
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </>
             )}
           </div>
         )}
@@ -580,55 +590,7 @@ export function ParticipantWorkspace() {
           </div>
         )}
 
-        {/* TAB 3: KELOMPOK SAYA */}
-        {activeTab === 'group' && (
-          <div className="card stack-md">
-            <h2 style={{ margin: 0 }}>Kelompok Diskusi Saya</h2>
-            {!liveData?.group ? (
-              <div className="callout callout-info">
-                Anda belum ditempatkan ke dalam kelompok. Fasilitator akan mengatur kelompok saat memasuki sesi diskusi kelompok.
-              </div>
-            ) : (
-              <div className="stack-md">
-                <div className="row-between">
-                  <div>
-                    <h3 style={{ margin: 0 }}>{liveData.group.groupName}</h3>
-                    <div className="muted text-sm">
-                      {liveData.group.isRecorder
-                        ? 'Anda ditunjuk sebagai Pencatat Resmi Kelompok untuk mengirim jawaban latihan kelompok.'
-                        : 'Anda dapat berdiskusi bersama dan membaca hasil kelompok. Pengiriman dilakukan oleh Pencatat Kelompok.'}
-                    </div>
-                  </div>
-                  <span className={`badge ${liveData.group.isRecorder ? 'badge-green' : 'badge-blue'}`}>
-                    {liveData.group.isRecorder ? '★ Pencatat Kelompok' : 'Anggota Kelompok'}
-                  </span>
-                </div>
-                <div className="table-wrap">
-                  <table className="data-table">
-                    <thead>
-                      <tr>
-                        <th>Kode Peserta</th>
-                        <th>Nama</th>
-                        <th>Peran Kelompok</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {(liveData.group.members || []).map((m: any) => (
-                        <tr key={m.participantId}>
-                          <td><strong>{m.participantCode}</strong></td>
-                          <td>{m.displayName}</td>
-                          <td>{m.isRecorder ? <span className="badge badge-green">Pencatat</span> : 'Anggota'}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* TAB 4: KOMITMEN 30 HARI & RINGKASAN PEMBELAJARAN PRIBADI */}
+        {/* TAB 3: KOMITMEN 30 HARI & RINGKASAN PEMBELAJARAN PRIBADI */}
         {activeTab === 'report' && (
           <div className="stack-lg">
             <div className="card stack-md no-print">

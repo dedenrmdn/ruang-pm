@@ -142,7 +142,19 @@ export async function POST(req: Request) {
     let nextTimerEnd: string | null = null;
     let nextExtraConfig: Record<string, any> = {};
 
-    if (slide.slideType === 'exercise' && slide.exerciseId) {
+    if (slide.slideType === 'coffee_break') {
+      if (action === 'start_break_timer') {
+        const mins = !Number.isNaN(timerMinutes) && timerMinutes > 0 ? Math.min(timerMinutes, 30) : slide.breakMinutes || 10;
+        nextTimerEnd = new Date(Date.now() + mins * 60 * 1000).toISOString();
+      } else if (action === 'stop_break_timer') {
+        nextTimerEnd = null;
+      } else {
+        const existingLive = await getLiveState(batchId);
+        if (existingLive.active_slide_id === slide.slideId) {
+          nextTimerEnd = existingLive.timer_end_at;
+        }
+      }
+    } else if (slide.slideType === 'exercise' && slide.exerciseId) {
       const current = await getExerciseControl(batchId, slide.exerciseId);
       nextAccessStatus = current.accessStatus;
       nextAggVisible = current.aggregateVisible;
@@ -224,6 +236,7 @@ export async function POST(req: Request) {
 
     return okResponse({
       slideId: slide.slideId,
+      timerEndAt: nextTimerEnd,
       exerciseControl:
         slide.slideType === 'exercise' && slide.exerciseId
           ? {

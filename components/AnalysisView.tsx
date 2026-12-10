@@ -413,12 +413,12 @@ export function AggregateAnalysisView({
         </div>
       )}
 
-      {exerciseId === 'MINIMUM_PROJECT_STANDARD' && Array.isArray(aggregate.groupSubmissions) && (
+      {exerciseId === 'MINIMUM_PROJECT_STANDARD' && Array.isArray(aggregate.entries) && (
         <div className="table-wrap">
           <table className="data-table">
             <thead>
               <tr>
-                <th>Kelompok</th>
+                <th>Responden (Anonim)</th>
                 <th>Standar Minimum</th>
                 <th>Disesuaikan Skala</th>
                 <th>Perlu Dikembangkan Organisasi</th>
@@ -426,13 +426,13 @@ export function AggregateAnalysisView({
               </tr>
             </thead>
             <tbody>
-              {aggregate.groupSubmissions.map((g: any, idx: number) => (
+              {aggregate.entries.map((g: any, idx: number) => (
                 <tr key={idx}>
-                  <td style={{ fontWeight: 700 }}>{g.groupName}</td>
+                  <td style={{ fontWeight: 700 }}>{g.respondentLabel}</td>
                   <td>{g.answers?.minimum_standard}</td>
                   <td>{g.answers?.scalable_instruments}</td>
-                  <td>{g.answers?.org_development}</td>
-                  <td>{g.answers?.unit_support}</td>
+                  <td>{g.answers?.org_to_develop}</td>
+                  <td>{g.answers?.unit_support_needed}</td>
                 </tr>
               ))}
             </tbody>
@@ -444,11 +444,11 @@ export function AggregateAnalysisView({
         <GroupHealthMatrix matrix={aggregate.matrix} groups={aggregate.groups || []} />
       )}
 
-      {exerciseId === 'CORRECTIVE_ACTION_PLAN' && Array.isArray(aggregate.groupPlans) && (
+      {exerciseId === 'CORRECTIVE_ACTION_PLAN' && Array.isArray(aggregate.plans) && (
         <div className="stack-sm">
-          {aggregate.groupPlans.map((gp: any, idx: number) => (
+          {aggregate.plans.map((gp: any, idx: number) => (
             <div key={idx} className="card" style={{ padding: '0.9rem' }}>
-              <strong>{gp.groupName} — Tindakan Prioritas</strong>
+              <strong>{gp.respondentLabel} — Tindakan Korektif Prioritas</strong>
               <ul className="text-sm" style={{ paddingLeft: '1.2rem', margin: '0.4rem 0 0' }}>
                 {(gp.priorityRows || []).map((r: any, rIdx: number) => (
                   <li key={rIdx}>
@@ -503,10 +503,10 @@ export function AggregateAnalysisView({
           <table className="data-table">
             <thead>
               <tr>
-                <th>Situasi</th>
-                <th>Praktik Saat Ini (Dominan)</th>
+                <th>Situasi RACI</th>
+                <th>A (Accountable) Saat Ini</th>
                 <th>Belum Jelas</th>
-                <th>Kondisi Diharapkan (Dominan)</th>
+                <th>A (Accountable) Diharapkan</th>
               </tr>
             </thead>
             <tbody>
@@ -533,6 +533,16 @@ export function AggregateAnalysisView({
             </tbody>
           </table>
         </div>
+      )}
+
+      {exerciseId === 'ACTION_COMMITMENT' && Array.isArray(aggregate.typeCounts) && (
+        <HorizontalBarChart
+          items={aggregate.typeCounts.map((t: any) => ({
+            label: `Komitmen ${t.label}`,
+            value: t.percentage,
+            subtitle: `${t.count} peserta`,
+          }))}
+        />
       )}
 
       {exerciseId === 'ORGANISATIONAL_IDEA_WALL' && aggregate.ideaWall && (

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { computeAggregateAnalysis, computeIndividualAnalysis } from '../lib/analytics';
-import { buildDeckSlides, EXERCISES, getExerciseById, SESSIONS } from '../lib/curriculum';
+import { buildDeckSlides, EXERCISES, getExerciseById, MATERIALS, SESSIONS } from '../lib/curriculum';
 import { sanitizeForCsv, sanitizeText, signSessionToken, verifySessionToken } from '../lib/security';
 import { validateExerciseResponse } from '../lib/validation';
 
@@ -49,6 +49,64 @@ test('Urutan Slide Sesi 0 tepat: Welcome -> Mengapa RUANG PM Hadir -> Pemantik S
   assert.equal(slides[1].slideId, 'mat_MAT_S0_01');
   assert.equal(slides[2].slideId, 'intro_SES_00');
   assert.equal(slides[3].slideId, 'ex_TIME_ALLOCATION');
+});
+
+test('Seluruh 15 latihan berfokus pada kerja individu (tidak ada latihan kelompok)', () => {
+  for (const ex of EXERCISES) {
+    assert.equal(ex.responseScope, 'individual', `Latihan ${ex.exerciseId} harus individual`);
+  }
+});
+
+test('Jadwal tepat 3 blok × 2 jam (120 menit) dengan 2 slide Coffee Break 10 menit', () => {
+  const b1 = SESSIONS.slice(0, 3).reduce((a, s) => a + s.totalDuration, 0);
+  const b2 = SESSIONS.slice(3, 5).reduce((a, s) => a + s.totalDuration, 0);
+  const b3 = SESSIONS.slice(5, 7).reduce((a, s) => a + s.totalDuration, 0);
+  assert.equal(b1, 120);
+  assert.equal(b2, 120);
+  assert.equal(b3, 120);
+
+  const slides = buildDeckSlides(true);
+  const breaks = slides.filter((s) => s.slideType === 'coffee_break');
+  assert.equal(breaks.length, 2);
+  assert.equal(breaks[0].slideId, 'break_1');
+  assert.equal(breaks[0].breakMinutes, 10);
+  assert.equal(breaks[1].slideId, 'break_2');
+  assert.equal(breaks[1].breakMinutes, 10);
+});
+
+test('Materi QUILL & TILIK (Sesi 3) serta Materi & Latihan RACI (Sesi 5) tersedia lengkap', () => {
+  const quillTilik = MATERIALS.find((m) => m.materialId === 'MAT_S3_03');
+  assert.ok(quillTilik && quillTilik.title.includes('QUILL') && quillTilik.title.includes('TILIK'));
+
+  const raciMat = MATERIALS.find((m) => m.materialId === 'MAT_S5_01');
+  const raciEx = MATERIALS.find((m) => m.materialId === 'MAT_S5_02');
+  assert.ok(raciMat && raciMat.title.includes('RACI'));
+  assert.ok(raciEx && raciEx.title.includes('RACI'));
+
+  const raciExercise = getExerciseById('ORGANISATIONAL_ROLE_MATRIX')!;
+  assert.ok(raciExercise.exerciseTitle.includes('RACI'));
+});
+
+test('Hasil agregat tetap tampil lengkap walau baru ada 1 jawaban peserta (minAggregateResponses = 1)', () => {
+  const timeEx = getExerciseById('TIME_ALLOCATION')!;
+  const agg1 = computeAggregateAnalysis(
+    timeEx,
+    [{ response_status: 'submitted', response_json: { values: [20, 10, 10, 10, 5, 0, 45] } }],
+    { forProjector: true, minAggregateResponses: 1 }
+  );
+  assert.equal(agg1.validCount, 1);
+  assert.equal(agg1.hasEnoughData, true);
+  assert.equal(agg1.threeCategories.A.mean, 30);
+
+  const healthEx = getExerciseById('PROJECT_HEALTH_SIMULATOR')!;
+  const hAgg1 = computeAggregateAnalysis(
+    healthEx,
+    [{ response_status: 'submitted', response_json: { assessments: { health_program: { status: 'merah', evidence: 'Keluaran 45%' } } } }],
+    { forProjector: true, minAggregateResponses: 1 }
+  );
+  assert.equal(hAgg1.validCount, 1);
+  assert.equal(hAgg1.hasEnoughData, true);
+  assert.equal(hAgg1.matrix.length, 7);
 });
 
 // 2. Validasi Latihan

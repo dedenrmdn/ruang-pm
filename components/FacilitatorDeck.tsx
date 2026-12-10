@@ -35,6 +35,7 @@ export function FacilitatorDeck() {
   const [submittedCounts, setSubmittedCounts] = useState<Record<string, number>>({});
   const [summary, setSummary] = useState<any>({ participantCount: 0, groupCount: 0, totalSubmitted: 0, pendingIdeasCount: 0 });
   const [activeAggregate, setActiveAggregate] = useState<any>(null);
+  const [liveTimerEndAt, setLiveTimerEndAt] = useState<string | null>(null);
   const [settings, setSettings] = useState<any>(null);
   const [timerMinutes, setTimerMinutes] = useState<number>(5);
   const [nowMs, setNowMs] = useState(Date.now());
@@ -49,7 +50,6 @@ export function FacilitatorDeck() {
 
   // Internal panel data
   const [groupsData, setGroupsData] = useState<{ groups: any[]; participants: any[] }>({ groups: [], participants: [] });
-  const [newGroupName, setNewGroupName] = useState('');
   const [ideasData, setIdeasData] = useState<any>(null);
   const [mergeSource, setMergeSource] = useState('');
   const [mergeTarget, setMergeTarget] = useState('');
@@ -133,6 +133,7 @@ export function FacilitatorDeck() {
       if (d.submittedCountByExercise) setSubmittedCounts(d.submittedCountByExercise);
       if (d.summary) setSummary(d.summary);
       if (d.activeAggregate !== undefined) setActiveAggregate(d.activeAggregate);
+      if (d.liveState) setLiveTimerEndAt(d.liveState.timerEndAt || null);
       if (d.settings) {
         setSettings(d.settings);
         setMinRespInput(d.settings.minAggregateResponses ?? 1);
@@ -221,6 +222,9 @@ export function FacilitatorDeck() {
       if (res.data?.exerciseControl) {
         const ctrl = res.data.exerciseControl;
         setControlsMap((prev) => ({ ...prev, [ctrl.exerciseId]: ctrl }));
+      }
+      if (res.data?.timerEndAt !== undefined) {
+        setLiveTimerEndAt(res.data.timerEndAt);
       }
       setActiveAggregate(res.data?.activeAggregate ?? null);
     },
@@ -413,7 +417,10 @@ export function FacilitatorDeck() {
       ? submittedCounts[currentSlide.exerciseId] || 0
       : 0;
 
-  const timer = formatTimerRemaining(currentExControl?.timerEndAt, nowMs);
+  const timer = formatTimerRemaining(
+    currentSlide?.slideType === 'coffee_break' ? liveTimerEndAt : currentExControl?.timerEndAt,
+    nowMs
+  );
   const participantOrigin = typeof window !== 'undefined' ? window.location.origin : '';
 
   return (
@@ -450,7 +457,7 @@ export function FacilitatorDeck() {
           </select>
           <span className="row text-sm" style={{ gap: '0.35rem', color: 'rgba(255,255,255,0.88)' }}>
             <span className={`live-dot ${realtimeConnected ? '' : 'live-dot-off'}`} />
-            {summary.participantCount} peserta · {summary.groupCount} kelompok
+            {summary.participantCount} peserta aktif
           </span>
         </div>
 
@@ -485,7 +492,7 @@ export function FacilitatorDeck() {
               <div className="stack-lg" style={{ margin: 'auto 0' }}>
                 <div className="row">
                   <span className="badge badge-green">Yayasan Penabulu · Penguatan Kapasitas Manajer Proyek</span>
-                  <span className="badge badge-gray">6 Jam · 7 Sesi · 40% Materi / 60% Praktik</span>
+                  <span className="badge badge-gray">6 Jam Efektif · 7 Sesi · ☕ Coffee Break 10 mnt tiap 2 jam · Kerja Individu</span>
                 </div>
                 <h1 className="deck-title" style={{ fontSize: 'clamp(2.1rem, 4vw, 3.2rem)' }}>
                   {APP_CONFIG.TAGLINE}
@@ -585,13 +592,82 @@ export function FacilitatorDeck() {
               </div>
             )}
 
+            {/* SLIDE TYPE: COFFEE BREAK (10 MENIT TIAP 2 JAM) */}
+            {currentSlide.slideType === 'coffee_break' && (
+              <div className="stack-lg" style={{ margin: 'auto 0', textAlign: 'center' }}>
+                <div style={{ fontSize: '3.2rem', lineHeight: 1 }}>☕</div>
+                <div className="row" style={{ justifyContent: 'center' }}>
+                  <span className="badge badge-yellow">{currentSlide.blockLabel || 'Istirahat 10 Menit'}</span>
+                </div>
+                <h1 className="deck-title" style={{ margin: 0 }}>{currentSlide.title}</h1>
+                {currentSlide.subtitle && <p className="deck-lead" style={{ margin: 0 }}>{currentSlide.subtitle}</p>}
+                {currentSlide.description && (
+                  <p className="muted" style={{ maxWidth: 680, margin: '0 auto', fontSize: '1.05rem' }}>
+                    {currentSlide.description}
+                  </p>
+                )}
+
+                <div
+                  className="card stack-md"
+                  style={{
+                    maxWidth: 460,
+                    margin: '0 auto',
+                    width: '100%',
+                    background: '#fcf8ec',
+                    borderColor: 'var(--yellow-reflection)',
+                    padding: '1.5rem',
+                  }}
+                >
+                  <div className="muted text-sm">PENGHITUNG WAKTU ISTIRAHAT</div>
+                  <div className="timer-giant">
+                    {timer ? (timer.expired ? '00:00' : timer.text) : '10:00'}
+                  </div>
+                  {timer?.expired && (
+                    <span className="badge badge-green" style={{ alignSelf: 'center' }}>
+                      Waktu istirahat selesai — siap lanjut ke blok berikutnya!
+                    </span>
+                  )}
+                  <div className="row no-print" style={{ justifyContent: 'center', gap: '0.5rem' }}>
+                    <button
+                      type="button"
+                      className="btn btn-primary"
+                      disabled={actionBusy}
+                      onClick={() =>
+                        sendDeckCommand(currentSlide.slideId, 'start_break_timer', {
+                          timerMinutes: currentSlide.breakMinutes || 10,
+                        })
+                      }
+                    >
+                      ▶ Mulai Timer 10 Menit
+                    </button>
+                    {timer && !timer.expired && (
+                      <button
+                        type="button"
+                        className="btn btn-secondary"
+                        disabled={actionBusy}
+                        onClick={() => sendDeckCommand(currentSlide.slideId, 'stop_break_timer')}
+                      >
+                        ■ Hentikan
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {currentSlide.nextBlockLabel && (
+                  <div className="callout callout-info text-sm" style={{ maxWidth: 700, margin: '0 auto' }}>
+                    <strong>{currentSlide.nextBlockLabel}</strong>
+                  </div>
+                )}
+              </div>
+            )}
+
             {/* SLIDE TYPE: EXERCISE (1-CLICK LIVE FLOW) */}
             {currentSlide.slideType === 'exercise' && currentSlide.exerciseId && currentExControl && (
               <div className="stack-md">
                 <div className="row-between">
                   <div className="row" style={{ gap: '0.5rem' }}>
                     <span className="badge badge-green">
-                      SESI {currentSlide.sessionOrder} · {currentSlide.responseScope === 'group' ? 'LATIHAN KELOMPOK' : 'LATIHAN INDIVIDU'}
+                      SESI {currentSlide.sessionOrder} · LATIHAN INDIVIDU
                     </span>
                     <span
                       className={`badge ${
@@ -610,11 +686,7 @@ export function FacilitatorDeck() {
                     </span>
                   </div>
                   <strong style={{ color: 'var(--green-dark)', fontSize: '1.05rem' }}>
-                    {currentExSubmitted} /{' '}
-                    {currentSlide.responseScope === 'group'
-                      ? `${summary.groupCount} kelompok`
-                      : `${summary.participantCount} peserta`}{' '}
-                    terkirim
+                    {currentExSubmitted} / {summary.participantCount} peserta terkirim
                   </strong>
                 </div>
 
@@ -770,8 +842,7 @@ export function FacilitatorDeck() {
                         PROGRES PENGIRIMAN LIVE
                       </div>
                       <div className="counter-giant">
-                        {currentExSubmitted} /{' '}
-                        {currentSlide.responseScope === 'group' ? summary.groupCount : summary.participantCount}
+                        {currentExSubmitted} / {summary.participantCount}
                       </div>
                       <div className="muted text-sm" style={{ marginTop: '0.4rem' }}>
                         {currentExControl.accessStatus === 'open'
@@ -857,7 +928,7 @@ export function FacilitatorDeck() {
           >
             {slides.map((s, idx) => (
               <option key={s.slideId} value={s.slideId}>
-                {idx + 1}. {s.slideType === 'welcome' ? 'Selamat Datang' : `Sesi ${s.sessionOrder} · ${s.title}`}
+                {idx + 1}. {s.slideType === 'welcome' ? 'Selamat Datang' : s.slideType === 'coffee_break' ? `☕ ${s.title}` : `Sesi ${s.sessionOrder} · ${s.title}`}
               </option>
             ))}
           </select>
@@ -929,7 +1000,7 @@ export function FacilitatorDeck() {
                   Laporan & Ekspor CSV
                 </button>
                 <button type="button" className={`tab-btn ${internalTab === 'groups' ? 'active' : ''}`} onClick={() => openInternal('groups')}>
-                  Peserta & Kelompok ({summary.participantCount})
+                  Daftar Peserta ({summary.participantCount})
                 </button>
                 <button type="button" className={`tab-btn ${internalTab === 'ideas' ? 'active' : ''}`} onClick={() => openInternal('ideas')}>
                   Moderasi Gagasan ({summary.pendingIdeasCount})
@@ -952,9 +1023,6 @@ export function FacilitatorDeck() {
                       </button>
                       <button type="button" className="btn btn-secondary btn-sm" onClick={() => downloadCsv('summary')}>
                         Ekspor CSV Ringkasan
-                      </button>
-                      <button type="button" className="btn btn-secondary btn-sm" onClick={() => downloadCsv('groups')}>
-                        Ekspor CSV Kelompok
                       </button>
                       <button type="button" className="btn btn-secondary btn-sm" onClick={() => downloadCsv('ideas')}>
                         Ekspor CSV Gagasan
@@ -998,139 +1066,37 @@ export function FacilitatorDeck() {
                 </div>
               )}
 
-              {/* TAB KELOMPOK & PENCATAT */}
+              {/* TAB DAFTAR PESERTA (FOKUS KERJA INDIVIDU) */}
               {internalTab === 'groups' && (
-                <div className="stack-md">
-                  <div className="card row">
-                    <input
-                      className="input"
-                      style={{ maxWidth: 320 }}
-                      placeholder="Nama kelompok baru (mis. Kelompok 1)"
-                      value={newGroupName}
-                      onChange={(e) => setNewGroupName(e.target.value)}
-                    />
-                    <button
-                      type="button"
-                      className="btn btn-primary"
-                      onClick={async () => {
-                        if (!newGroupName.trim() || !activeBatch?.batchId) return;
-                        const res = await apiRequest('/api/facilitator/groups', {
-                          method: 'POST',
-                          token: session.token,
-                          body: { batchId: activeBatch.batchId, groupName: newGroupName.trim() },
-                        });
-                        if (res.ok) {
-                          setNewGroupName('');
-                          loadGroups();
-                          loadDeckState(session.token, activeBatch.batchId, false);
-                          showToast(res.message || 'Kelompok dibuat.');
-                        } else showToast(res.message || 'Gagal.', true);
-                      }}
-                    >
-                      + Buat Kelompok
-                    </button>
-                  </div>
-
-                  <div className="grid-2">
-                    {groupsData.groups.map((g) => {
-                      const members = groupsData.participants.filter((p) => p.groupId === g.groupId);
-                      return (
-                        <div key={g.groupId} className="card stack-sm">
-                          <div className="row-between">
-                            <strong>{g.groupName}</strong>
-                            <span className="badge badge-gray">{members.length} anggota</span>
-                          </div>
-                          <div className="field">
-                            <label className="text-sm">Pencatat Resmi Kelompok</label>
-                            <select
-                              className="select"
-                              value={g.recorderParticipantId || ''}
-                              onChange={async (e) => {
-                                const res = await apiRequest('/api/facilitator/groups', {
-                                  method: 'PATCH',
-                                  token: session.token,
-                                  body: {
-                                    action: 'set_recorder',
-                                    batchId: activeBatch.batchId,
-                                    groupId: g.groupId,
-                                    participantId: e.target.value,
-                                  },
-                                });
-                                if (res.ok) {
-                                  loadGroups();
-                                  showToast('Pencatat kelompok diperbarui.');
-                                }
-                              }}
-                            >
-                              <option value="">— Belum ditunjuk —</option>
-                              {members.map((m) => (
-                                <option key={m.participantId} value={m.participantId}>
-                                  {m.participantCode} {m.displayName ? `(${m.displayName})` : ''}
-                                </option>
-                              ))}
-                            </select>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-
-                  <div className="card stack-sm">
-                    <strong>Daftar Peserta ({groupsData.participants.length})</strong>
-                    {groupsData.participants.length === 0 ? (
-                      <p className="muted">Belum ada peserta yang bergabung pada angkatan ini.</p>
-                    ) : (
-                      <div className="table-wrap">
-                        <table className="data-table">
-                          <thead>
-                            <tr>
-                              <th>Kode Peserta</th>
-                              <th>Nama (Opsional)</th>
-                              <th>Penempatan Kelompok</th>
+                <div className="card stack-sm">
+                  <strong>Daftar Peserta Aktif ({groupsData.participants.length})</strong>
+                  <p className="muted text-sm" style={{ margin: 0 }}>
+                    Seluruh latihan pada angkatan ini dijalankan secara individu (tanpa pembagian kelompok). Identitas pribadi peserta tidak pernah ditampilkan pada grafik proyektor.
+                  </p>
+                  {groupsData.participants.length === 0 ? (
+                    <p className="muted">Belum ada peserta yang bergabung pada angkatan ini.</p>
+                  ) : (
+                    <div className="table-wrap">
+                      <table className="data-table">
+                        <thead>
+                          <tr>
+                            <th>Kode Peserta</th>
+                            <th>Nama Panggilan (Opsional)</th>
+                            <th>Waktu Bergabung</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {groupsData.participants.map((p) => (
+                            <tr key={p.participantId}>
+                              <td><strong>{p.participantCode}</strong></td>
+                              <td>{p.displayName || '-'}</td>
+                              <td className="text-sm muted">{p.joinedAt ? new Date(p.joinedAt).toLocaleString('id-ID') : '-'}</td>
                             </tr>
-                          </thead>
-                          <tbody>
-                            {groupsData.participants.map((p) => (
-                              <tr key={p.participantId}>
-                                <td><strong>{p.participantCode}</strong></td>
-                                <td>{p.displayName || '-'}</td>
-                                <td>
-                                  <select
-                                    className="select"
-                                    style={{ maxWidth: 260, minHeight: 34 }}
-                                    value={p.groupId || ''}
-                                    onChange={async (e) => {
-                                      const res = await apiRequest('/api/facilitator/groups', {
-                                        method: 'PATCH',
-                                        token: session.token,
-                                        body: {
-                                          action: 'assign',
-                                          batchId: activeBatch.batchId,
-                                          participantId: p.participantId,
-                                          groupId: e.target.value,
-                                        },
-                                      });
-                                      if (res.ok) {
-                                        loadGroups();
-                                        showToast('Penempatan kelompok diperbarui.');
-                                      }
-                                    }}
-                                  >
-                                    <option value="">— Belum masuk kelompok —</option>
-                                    {groupsData.groups.map((g) => (
-                                      <option key={g.groupId} value={g.groupId}>
-                                        {g.groupName}
-                                      </option>
-                                    ))}
-                                  </select>
-                                </td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
-                    )}
-                  </div>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
                 </div>
               )}
 

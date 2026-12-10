@@ -90,8 +90,6 @@ export function ExerciseForm({
         setPayload({
           rows: [
             { issue: '', rootCause: '', action: '', owner: '', stakeholders: '', deadline: '', indicator: '', escalation: '', isPriority: true },
-            { issue: '', rootCause: '', action: '', owner: '', stakeholders: '', deadline: '', indicator: '', escalation: '', isPriority: false },
-            { issue: '', rootCause: '', action: '', owner: '', stakeholders: '', deadline: '', indicator: '', escalation: '', isPriority: false },
           ],
         });
         break;
@@ -731,7 +729,7 @@ export function ExerciseForm({
               )}
             </div>
 
-            <h3 style={{ margin: '0.5rem 0 0' }}>Penilaian Kesehatan 7 Dimensi (Isi Bersama Kelompok)</h3>
+            <h3 style={{ margin: '0.5rem 0 0' }}>Penilaian Kesehatan 7 Dimensi (Isi Mandiri Berbasis Bukti)</h3>
             {(config.dimensions || []).map((dim: any) => {
               const cur = payload.assessments?.[dim.id] || {};
               const setField = (k: string, v: string) =>
@@ -1150,15 +1148,24 @@ export function ExerciseForm({
           </div>
         )}
 
-        {/* 11. ROLE MATRIX (Sesi 5: 12 Situasi, Praktik Saat Ini vs Diharapkan) */}
+        {/* 11. ROLE MATRIX (Sesi 5: Latihan Matriks RACI — Praktik Saat Ini vs Harapan) */}
         {exercise.exerciseType === 'role_matrix' && (
           <div className="stack-md">
+            <div className="callout callout-info text-sm">
+              <strong>Panduan Singkat RACI:</strong>{' '}
+              <strong>R</strong> = Responsible (Pelaksana) · <strong>A</strong> = Accountable (Pemegang Keputusan Akhir — wajib tepat 1) ·{' '}
+              <strong>C</strong> = Consulted (Dikonsultasikan, bisa &gt;1) · <strong>I</strong> = Informed (Diinformasikan, bisa &gt;1).
+              <div className="muted" style={{ marginTop: '0.25rem' }}>
+                Isi minimal 1 situasi yang paling relevan dengan proyek Anda pada Tab A dan Tab B (semakin lengkap semakin kaya bahan refleksi).
+              </div>
+            </div>
+
             <div className="tabs">
               <button type="button" className={`tab-btn ${roleTab === 'current' ? 'active' : ''}`} onClick={() => setRoleTab('current')}>
-                Tab A — Praktik Saat Ini
+                Tab A — Praktik RACI Saat Ini
               </button>
               <button type="button" className={`tab-btn ${roleTab === 'expected' ? 'active' : ''}`} onClick={() => setRoleTab('expected')}>
-                Tab B — Kondisi yang Diharapkan
+                Tab B — RACI yang Diharapkan
               </button>
             </div>
 
@@ -1189,27 +1196,29 @@ export function ExerciseForm({
               return (
                 <div key={sit.id} className="card stack-sm" style={{ padding: '0.95rem' }}>
                   <strong>
-                    {idx + 1}. {sit.title} ({roleTab === 'current' ? 'Praktik Saat Ini' : 'Kondisi Diharapkan'})
+                    {idx + 1}. {sit.title} ({roleTab === 'current' ? 'Praktik Saat Ini' : 'RACI Diharapkan'})
                   </strong>
-                  <div className="grid-3">
+                  <div className="grid-2">
                     <div className="field">
-                      <label>Pelaksana</label>
+                      <label>R — Responsible (Pelaksana)</label>
                       <select className="select" disabled={readOnly} value={sub.executor || ''} onChange={(e) => setRoleField('executor', e.target.value)}>
-                        <option value="">— Pilih —</option>
+                        <option value="">— Pilih pihak R —</option>
                         {parties.map((p) => <option key={p} value={p}>{p}</option>)}
                       </select>
                     </div>
                     <div className="field">
-                      <label>Penanggung Jawab Hasil</label>
-                      <select className="select" disabled={readOnly} value={sub.accountable || ''} onChange={(e) => setRoleField('accountable', e.target.value)}>
-                        <option value="">— Pilih —</option>
-                        {parties.map((p) => <option key={p} value={p}>{p}</option>)}
-                      </select>
-                    </div>
-                    <div className="field">
-                      <label>Pemegang Keputusan Utama *</label>
-                      <select className="select" disabled={readOnly} value={sub.decider || ''} onChange={(e) => setRoleField('decider', e.target.value)}>
-                        <option value="">— Pilih —</option>
+                      <label>A — Accountable (Pemegang Keputusan Akhir — Tepat 1) *</label>
+                      <select className="select" disabled={readOnly} value={sub.decider || ''} onChange={(e) => {
+                        const val = e.target.value;
+                        updatePayload({
+                          ...payload,
+                          situations: {
+                            ...(payload.situations || {}),
+                            [sit.id]: { ...entry, [roleTab]: { ...sub, decider: val, accountable: val } },
+                          },
+                        });
+                      }}>
+                        <option value="">— Pilih tepat 1 pihak A —</option>
                         {parties.map((p) => <option key={p} value={p}>{p}</option>)}
                       </select>
                     </div>
@@ -1217,7 +1226,7 @@ export function ExerciseForm({
                   <div className="grid-2 text-sm">
                     <details>
                       <summary style={{ cursor: 'pointer', fontWeight: 600 }}>
-                        Dikonsultasikan ({(sub.consulted || []).length} dipilih)
+                        C — Consulted / Dikonsultasikan ({(sub.consulted || []).length} dipilih)
                       </summary>
                       <div className="row" style={{ gap: '0.35rem', marginTop: '0.4rem' }}>
                         {parties.map((p) => (
@@ -1235,7 +1244,7 @@ export function ExerciseForm({
                     </details>
                     <details>
                       <summary style={{ cursor: 'pointer', fontWeight: 600 }}>
-                        Diinformasikan ({(sub.informed || []).length} dipilih)
+                        I — Informed / Diinformasikan ({(sub.informed || []).length} dipilih)
                       </summary>
                       <div className="row" style={{ gap: '0.35rem', marginTop: '0.4rem' }}>
                         {parties.map((p) => (
@@ -1270,7 +1279,7 @@ export function ExerciseForm({
                     <input
                       className="input"
                       disabled={readOnly}
-                      placeholder="Perubahan yang diusulkan"
+                      placeholder="Perubahan RACI yang diusulkan"
                       value={entry.proposedChange || ''}
                       onChange={(e) => setTopField('proposedChange', e.target.value)}
                     />

@@ -92,7 +92,7 @@ export interface ExerciseDef {
 export interface DeckSlide {
   slideId: string;
   slideIndex: number;
-  slideType: 'welcome' | 'session_intro' | 'material' | 'exercise' | 'session_summary';
+  slideType: 'welcome' | 'session_intro' | 'material' | 'exercise' | 'session_summary' | 'coffee_break';
   sessionId: string;
   sessionOrder: number;
   sessionTitle: string;
@@ -102,6 +102,9 @@ export interface DeckSlide {
   materialDuration?: number;
   practiceDuration?: number;
   totalDuration?: number;
+  breakMinutes?: number;
+  blockLabel?: string;
+  nextBlockLabel?: string;
   sparkQuestion?: string;
   objectives?: string[];
   discussionQuestions?: string[];

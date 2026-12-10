@@ -268,8 +268,8 @@ export function computeIndividualAnalysis(
         answeredSituations: ids.length,
         unclearCurrentCount,
         proposedShiftsCount,
-        narrative: `Kelompok memetakan ${ids.length} situasi kewenangan (${unclearCurrentCount} "Belum jelas" saat ini, ${proposedShiftsCount} usulan pergeseran).`,
-        limitation: 'Hasil merupakan pemetaan persepsi dan usulan peserta. Penetapan kewenangan resmi memerlukan validasi manajemen dan kebijakan organisasi.',
+        narrative: `Anda memetakan ${ids.length} situasi Matriks RACI (${unclearCurrentCount} masih "Belum jelas" saat ini, ${proposedShiftsCount} usulan pergeseran Accountable).`,
+        limitation: 'Hasil merupakan pemetaan persepsi dan usulan RACI peserta. Penetapan kewenangan resmi memerlukan validasi manajemen dan kebijakan organisasi.',
       };
     }
 
@@ -362,7 +362,7 @@ export function computeAggregateAnalysis(
       const dispA = round1(mean(sA));
       const dispB = round1(mean(sB));
       const dispC = round1(mean(sC));
-      const showRange = sA.length >= Math.max(minResp, 2);
+      const showRange = sA.length >= 2;
       return {
         ...base,
         threeCategories: {
@@ -441,9 +441,13 @@ export function computeAggregateAnalysis(
         return {
           id: s.id,
           title: s.title,
+          topChoice: topOption,
           topOption,
+          doDirectPct: round1(((dist['Kerjakan langsung'] || 0) / validCount) * 100),
           directWorkPct: round1(((dist['Kerjakan langsung'] || 0) / validCount) * 100),
           agreementPct: round1((maxC / validCount) * 100),
+          recommendedApproach: s.recommendedApproach || '',
+          explanation: s.explanation || '',
         };
       });
       const div = [...situationStats].sort((a, b) => a.agreementPct - b.agreementPct);
@@ -462,6 +466,7 @@ export function computeAggregateAnalysis(
       return {
         ...base,
         options,
+        distribution: options,
         narrative: 'Distribusi ini membantu membuka diskusi mengenai ketergantungan proyek pada individu PM dibanding sistem tim.',
       };
     }
@@ -475,7 +480,8 @@ export function computeAggregateAnalysis(
         const vals = submittedRows
           .map((r) => r.computed_result_json?.dimensionScores?.[idx]?.percentage)
           .filter((v) => typeof v === 'number');
-        return { id: d.id, label: d.label, meanPercentage: vals.length ? round1(mean(vals)) : null, validCount: vals.length };
+        const avgPct = vals.length ? round1(mean(vals)) : null;
+        return { id: d.id, label: d.label, meanPercentage: avgPct, averageScore: avgPct, validCount: vals.length };
       });
       const indCounts: Record<string, any> = {};
       for (const d of dims) {
@@ -495,43 +501,58 @@ export function computeAggregateAnalysis(
       }
       const all = Object.values(indCounts);
       const averageCompleteness = overalls.length ? round1(mean(overalls)) : null;
+      const mostMissing = [...all]
+        .filter((x) => x.c0 > 0)
+        .sort((a, b) => b.c0 - a.c0)
+        .slice(0, 5)
+        .map((x) => ({ ...x, missingCount: x.c0 }));
+      const mostInconsistent = [...all]
+        .filter((x) => x.c1 > 0)
+        .sort((a, b) => b.c1 - a.c1)
+        .slice(0, 5)
+        .map((x) => ({ ...x, inconsistentCount: x.c1 }));
       return {
         ...base,
         averageCompleteness,
+        averageOverallScore: averageCompleteness,
         dimensionStats,
-        mostMissingInstruments: [...all].sort((a, b) => b.c0 - a.c0).slice(0, 5),
-        mostInconsistentInstruments: [...all].sort((a, b) => b.c1 - a.c1).slice(0, 5),
+        dimensionAverages: dimensionStats,
+        mostMissingInstruments: mostMissing,
+        mostMissing,
+        mostInconsistentInstruments: mostInconsistent,
+        mostInconsistent,
         narrative: averageCompleteness !== null ? `Rata-rata kelengkapan instrumen proyek peserta adalah ${averageCompleteness}% (N/A dikeluarkan dari penyebut).` : '',
         limitation: 'Kelengkapan instrumen tidak otomatis setara dengan kesehatan proyek.',
       };
     }
 
-    case 'MINIMUM_STANDARD_RULE':
+    case 'MINIMUM_STANDARD_RULE': {
+      const entries = submittedRows.map((r, idx) => ({
+        respondentLabel: `Peserta #${idx + 1}`,
+        answers: r.response_json?.answers || {},
+      }));
       return {
         ...base,
-        groupMatrix: submittedRows.map((r) => ({
-          groupId: r.group_id,
-          groupName: (r.group_id && gMap[r.group_id]) || 'Kelompok',
-          answers: r.response_json?.answers || {},
-        })),
-        narrative: `Matriks usulan standar minimum dari ${validCount} kelompok siap dibandingkan bersama.`,
+        entries,
+        narrative: `Terkumpul usulan standar minimum instrumen proyek dari ${validCount} peserta (ditampilkan anonim).`,
       };
+    }
 
     case 'HEALTH_SIMULATOR_RULE': {
       const dims = config.dimensions || [];
-      const groups = submittedRows.map((r) => ({
-        groupId: r.group_id,
-        groupName: (r.group_id && gMap[r.group_id]) || 'Kelompok',
+      const respondents = submittedRows.map((_, idx) => ({
+        groupId: `resp_${idx + 1}`,
+        groupName: `Peserta #${idx + 1}`,
       }));
       const matrixRows = dims.map((dim: any) => {
         const counts = { hijau: 0, kuning: 0, merah: 0, abu_abu: 0 };
-        const cells = submittedRows.map((r) => {
+        const cells = submittedRows.map((r, idx) => {
           const a = r.response_json?.assessments?.[dim.id] || {};
           const st = (a.status || 'abu_abu') as keyof typeof counts;
           if (counts[st] !== undefined) counts[st]++;
           return {
-            groupId: r.group_id,
-            groupName: (r.group_id && gMap[r.group_id]) || 'Kelompok',
+            groupId: `resp_${idx + 1}`,
+            groupName: `Peserta #${idx + 1}`,
             status: st,
             evidence: a.evidence || '',
             neededInfo: a.neededInfo || '',
@@ -540,35 +561,44 @@ export function computeAggregateAnalysis(
           };
         });
         const maxCnt = Math.max(counts.hijau, counts.kuning, counts.merah, counts.abu_abu);
-        return { dimensionId: dim.id, dimensionLabel: dim.label, cells, agreementPct: round1((maxCnt / validCount) * 100) };
+        return {
+          dimensionId: dim.id,
+          dimensionLabel: dim.label,
+          statusCounts: counts,
+          cells,
+          agreementPct: round1((maxCnt / validCount) * 100),
+        };
       });
       const sorted = [...matrixRows].sort((a, b) => b.agreementPct - a.agreementPct);
       return {
         ...base,
-        groups,
+        groups: respondents,
+        matrix: matrixRows,
         matrixRows,
         highestAgreementDimension: sorted[0] ? { label: sorted[0].dimensionLabel, agreementPct: sorted[0].agreementPct } : null,
         highestDivergenceDimension: sorted[sorted.length - 1]
           ? { label: sorted[sorted.length - 1].dimensionLabel, agreementPct: sorted[sorted.length - 1].agreementPct }
           : null,
-        narrative: 'Fokus diskusi diarahkan pada kualitas argumen dan bukti setiap kelompok, bukan menentukan kelompok terbaik.',
+        narrative: `Terkumpul diagnosis kesehatan proyek dari ${validCount} peserta (anonim). Fokus diskusi diarahkan pada kekuatan bukti dan kebutuhan informasi tambahan.`,
       };
     }
 
-    case 'CORRECTIVE_ACTION_RULE':
+    case 'CORRECTIVE_ACTION_RULE': {
+      const plans = submittedRows.map((r, idx) => {
+        const rows = r.response_json?.rows || [];
+        const priorityRows = rows.filter((x: any) => x.isPriority);
+        return {
+          respondentLabel: `Peserta #${idx + 1}`,
+          priorityRows: priorityRows.length ? priorityRows : rows.slice(0, 3),
+          allRows: rows,
+        };
+      });
       return {
         ...base,
-        groupPlans: submittedRows.map((r) => {
-          const rows = r.response_json?.rows || [];
-          return {
-            groupId: r.group_id,
-            groupName: (r.group_id && gMap[r.group_id]) || 'Kelompok',
-            priorities: rows.filter((x: any) => x.isPriority),
-            allRows: rows,
-          };
-        }),
-        narrative: `Terkumpul rencana tindakan korektif dari ${validCount} kelompok.`,
+        plans,
+        narrative: `Terkumpul rencana tindakan korektif prioritas dari ${validCount} peserta (ditampilkan anonim).`,
       };
+    }
 
     case 'DECISION_SIMULATOR_RULE': {
       const scenarioStats = (config.scenarios || []).map((sc: any) => {
@@ -585,14 +615,17 @@ export function computeAggregateAnalysis(
           const first = rec.path[0].choiceId;
           if (counts[first]) counts[first].count++;
         }
+        const stage1Distribution = Object.values(counts).map((c: any) => ({
+          ...c,
+          percentage: completedBy > 0 ? round1((c.count / completedBy) * 100) : 0,
+        }));
         return {
           scenarioId: sc.id,
           title: sc.title,
           completedBy,
-          stage1Choices: Object.values(counts).map((c: any) => ({
-            ...c,
-            percentage: completedBy > 0 ? round1((c.count / completedBy) * 100) : 0,
-          })),
+          completedCount: completedBy,
+          stage1Choices: stage1Distribution,
+          stage1Distribution,
         };
       });
       return {
@@ -666,8 +699,25 @@ export function computeAggregateAnalysis(
       return {
         ...base,
         situationStats,
-        narrative: 'Perbandingan praktik saat ini dan kondisi diharapkan menjadi bahan dialog penajaman delegasi kewenangan.',
-        limitation: 'Hasil merupakan pemetaan persepsi dan usulan peserta. Penetapan kewenangan resmi memerlukan validasi manajemen dan kebijakan organisasi.',
+        narrative: 'Perbandingan RACI saat ini dan RACI yang diharapkan menjadi bahan dialog penajaman delegasi kewenangan.',
+        limitation: 'Hasil merupakan pemetaan persepsi dan usulan RACI peserta. Penetapan kewenangan resmi memerlukan validasi manajemen dan kebijakan organisasi.',
+      };
+    }
+
+    case 'COMMITMENT_RULE': {
+      const types = ['HENTIKAN', 'PERBAIKI', 'MULAI', 'DUKUNGAN'];
+      const typeCounts = types.map((t) => {
+        let cnt = 0;
+        for (const r of submittedRows) {
+          const list = r.response_json?.commitments || [];
+          if (list.some((c: any) => c.commitmentType === t && c.actionDescription)) cnt++;
+        }
+        return { label: t, count: cnt, percentage: round1((cnt / validCount) * 100) };
+      });
+      return {
+        ...base,
+        typeCounts,
+        narrative: `${validCount} peserta telah menyusun Komitmen Perbaikan 30 Hari pribadi (isi komitmen bersifat privat untuk masing-masing peserta).`,
       };
     }
 

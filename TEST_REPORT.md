@@ -19,7 +19,11 @@ Dijalankan menggunakan Node.js v24 + TypeScript Compiler + Next.js 15 Production
 | 11 | Keamanan Token HMAC (role & expiry) | Unit test `lib/security.ts` | Role salah & token kadaluwarsa ditolak | `FORBIDDEN` & `TOKEN_EXPIRED` | **LULUS** |
 | 12 | Sanitasi XSS (`<script>`, `onerror=`) | Unit test `lib/security.ts` | Tag berbahaya dihapus | Bersih dari script & event handler | **LULUS** |
 | 13 | Sanitasi CSV Formula Injection (`=,+,-,@`) | Unit test `lib/security.ts` | Diprefiks kutip tunggal & RFC 4180 | Semua prefiks berbahaya dinetralkan | **LULUS** |
-| 14 | TypeScript Strict Check + Next.js Production Build | `npm run build` | 0 error, seluruh 21 halaman & API Route terbentuk | Exit code 0, 21/21 route sukses | **LULUS** |
+| 14 | Seluruh 15 latihan berfokus individu (`responseScope: 'individual'`) | Unit test `tests/core.test.ts` | 0 latihan kelompok | 15/15 `individual` | **LULUS** |
+| 15 | Jadwal tepat 3 blok × 120 menit + 2 Coffee Break 10 menit | Unit test `tests/core.test.ts` | Blok 1–3 = 120m, `break_1` & `break_2` 10m | 120 / 120 / 120m + 2 slide break | **LULUS** |
+| 16 | Materi QUILL & TILIK (`MAT_S3_03`) + Materi & Latihan RACI (`MAT_S5_01`, `MAT_S5_02`) | Unit test `tests/core.test.ts` | Seluruh slide & latihan tersedia | Tersedia lengkap | **LULUS** |
+| 17 | Tampilan agregat mulai 1 jawaban (`minAggregateResponses = 1`) | Unit test `lib/analytics.ts` | Grafik & matriks tampil untuk n=1 | `validCount=1`, `hasEnoughData=true` | **LULUS** |
+| 18 | TypeScript Strict Check + Next.js Production Build | `npm run build` | 0 error, seluruh 21 halaman & API Route terbentuk | Exit code 0, 21/21 route sukses | **LULUS** |
 
 ## 2. Pengujian Lingkungan Produksi (Supabase + Vercel)
 
